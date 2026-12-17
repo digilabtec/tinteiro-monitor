@@ -1,6 +1,7 @@
 """Local history in SQLite: maintenance events and counter snapshots (ink levels: see ink.py)."""
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import datetime
 
 from .config import DATA_DIR
@@ -24,23 +25,34 @@ def _conn():
     return c
 
 
+@contextmanager
+def db(conn_factory=None):
+    """Connection that commits on success and is always closed."""
+    c = (conn_factory or _conn)()
+    try:
+        yield c
+        c.commit()
+    finally:
+        c.close()
+
+
 def now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
 def log(kind: str, detail: str = "") -> None:
-    with _lock, _conn() as c:
+    with _lock, db() as c:
         c.execute("INSERT INTO events VALUES (?,?,?)", (now(), kind, detail))
 
 
 def events(limit: int = 500) -> list[tuple]:
-    with _lock, _conn() as c:
+    with _lock, db() as c:
         return c.execute("SELECT ts, kind, detail FROM events ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
 
 
 def count_today(*kinds: str) -> int:
     day = datetime.now().date().isoformat()
-    with _lock, _conn() as c:
+    with _lock, db() as c:
         q = "SELECT COUNT(*) FROM events WHERE ts LIKE ? AND kind IN (%s)" % ",".join("?" * len(kinds))
         return c.execute(q, (day + "%", *kinds)).fetchone()[0]
 
@@ -48,7 +60,7 @@ def count_today(*kinds: str) -> int:
 def snapshot(total=None, color=None, bw=None, scans=None, waste_a=None, waste_b=None) -> None:
     """At most one snapshot per day (the last one of the day wins)."""
     day = datetime.now().date().isoformat()
-    with _lock, _conn() as c:
+    with _lock, db() as c:
         row = c.execute("SELECT total, color, bw, scans, waste_a, waste_b FROM counters WHERE ts LIKE ?",
                         (day + "%",)).fetchone()
         vals = [total, color, bw, scans, waste_a, waste_b]
@@ -59,5 +71,5 @@ def snapshot(total=None, color=None, bw=None, scans=None, waste_a=None, waste_b=
 
 
 def snapshots(limit: int = 365) -> list[tuple]:
-    with _lock, _conn() as c:
+    with _lock, db() as c:
         return c.execute("SELECT * FROM counters ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)).fetchall()

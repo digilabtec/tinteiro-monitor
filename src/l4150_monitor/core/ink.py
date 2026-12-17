@@ -66,14 +66,14 @@ def _conn():
 
 def baselines() -> dict:
     """Last entry of each tank: tank -> (ts, level, bw, color, factor)."""
-    with history._lock, _conn() as c:
+    with history._lock, history.db(_conn) as c:
         rows = c.execute("SELECT tank, ts, level, bw, color, factor FROM ink AS a WHERE rowid = "
                          "(SELECT MAX(rowid) FROM ink AS b WHERE b.tank = a.tank)").fetchall()
     return {t: (ts, lvl, bw, col, f) for t, ts, lvl, bw, col, f in rows}
 
 
 def cleanings_since(ts: str) -> int:
-    with history._lock, history._conn() as c:
+    with history._lock, history.db() as c:
         return c.execute("SELECT COUNT(*) FROM events WHERE kind = 'clean' AND ts > ?", (ts,)).fetchone()[0]
 
 
@@ -110,7 +110,7 @@ def set_levels(model: Model, levels: dict, refilled: set, bw: int | None, color:
                 factor = round(0.5 * e.factor + 0.5 * ratio, 3)
                 changes[tank] = (e.factor, factor)
         rows.append((history.now(), tank, level, bw, color, factor, int(tank in refilled)))
-    with history._lock, _conn() as c:
+    with history._lock, history.db(_conn) as c:
         c.executemany("INSERT INTO ink VALUES (?,?,?,?,?,?,?)", rows)
     for tank in refilled:
         history.log("refill", f"{tank}: {levels[tank]:.0f}%")
@@ -121,7 +121,7 @@ def set_levels(model: Model, levels: dict, refilled: set, bw: int | None, color:
 
 
 def warned_since(tank: str, ts: str) -> bool:
-    with history._lock, history._conn() as c:
+    with history._lock, history.db() as c:
         return c.execute("SELECT 1 FROM events WHERE kind = 'ink_low' AND ts >= ? AND detail LIKE ?",
                          (ts, tank + "%")).fetchone() is not None
 

@@ -148,9 +148,10 @@ class TankWidget(QWidget):
     """Ink tank drawing with the estimated level. The L4150 has no level sensor:
     the level is entered by the user and then estimated from pages and cleanings."""
 
-    def __init__(self, name, color):
+    def __init__(self, name, color, width_ratio=1.0):
         super().__init__()
         self.name, self.color = name, QColor(color)
+        self.width_ratio = width_ratio
         self.level = None
         self.warn = 20
         self.note = "informe o nível"
@@ -169,7 +170,7 @@ class TankWidget(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
-        tw, th = min(56, w - 20), h - 78
+        tw, th = min(int(56 * self.width_ratio), w - 20), h - 78
         x, y = (w - tw) // 2, 10
         low = self.level is not None and self.level < self.warn
         p.setPen(QPen(QColor("#d64541" if low else "#555"), 3 if low else 2))

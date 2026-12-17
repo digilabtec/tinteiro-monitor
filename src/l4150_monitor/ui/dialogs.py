@@ -471,11 +471,179 @@ class InkLevelsDialog(QDialog):
             self.spins[e.tank], self.refill[e.tank] = sp, cb
             form.addRow(f"{e.tank}:", row)
         lay.addLayout(form)
+        pb = QPushButton("Ler de uma foto dos tanques...")
+        pb.clicked.connect(self.from_photo)
+        lay.addWidget(pb, 0, Qt.AlignLeft)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
+    def from_photo(self):
+        d = PhotoLevelsDialog(self)
+        if d.exec():
+            for tank, level in d.levels().items():
+                self.spins[tank].setValue(round(level))
+
     def values(self):
         return ({t: float(sp.value()) for t, sp in self.spins.items()},
                 {t for t, cb in self.refill.items() if cb.isChecked()})
+
+
+# ------------------------------------------------------------------- ink from a photo
+class PhotoCanvas(QWidget):
+    """Shows the photo; the user drags one rectangle per tank window."""
+    COLORS = {"Preto": "#ffffff", "Ciano": "#00a3e0", "Magenta": "#e0007a", "Amarelo": "#f2d600"}
+
+    def __init__(self, on_rect):
+        super().__init__()
+        self.img = None
+        self.pix = None
+        self.on_rect = on_rect
+        self.readings = []
+        self.drag = None
+        self.setMinimumSize(560, 400)
+        self.setCursor(Qt.CrossCursor)
+
+    def set_image(self, img):
+        from PySide6.QtGui import QPixmap
+        self.img, self.readings = img, []
+        self.pix = QPixmap.fromImage(img)
+        self.update()
+
+    def _geom(self):
+        s = min(self.width() / self.img.width(), self.height() / self.img.height())
+        w, h = self.img.width() * s, self.img.height() * s
+        return s, (self.width() - w) / 2, (self.height() - h) / 2
+
+    def _to_img(self, pt):
+        s, ox, oy = self._geom()
+        return int((pt.x() - ox) / s), int((pt.y() - oy) / s)
+
+    def mousePressEvent(self, ev):
+        if self.img is not None and ev.button() == Qt.LeftButton:
+            self.drag = (ev.position(), ev.position())
+
+    def mouseMoveEvent(self, ev):
+        if self.drag:
+            self.drag = (self.drag[0], ev.position())
+            self.update()
+
+    def mouseReleaseEvent(self, ev):
+        if not self.drag:
+            return
+        from PySide6.QtCore import QRect
+        (x0, y0), (x1, y1) = self._to_img(self.drag[0]), self._to_img(ev.position())
+        self.drag = None
+        rect = QRect(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
+        self.on_rect(rect)
+        self.update()
+
+    def paintEvent(self, _):
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QPainter, QPen
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#2b2b2b"))
+        if self.img is None:
+            p.setPen(QColor("#ccc"))
+            p.drawText(self.rect(), Qt.AlignCenter, "Abra uma foto dos tanques")
+            return
+        s, ox, oy = self._geom()
+        p.drawPixmap(QRectF(ox, oy, self.img.width() * s, self.img.height() * s), self.pix,
+                     QRectF(self.pix.rect()))
+        for r in self.readings:
+            c = QColor(self.COLORS.get(r.tank, "#fff"))
+            box = QRectF(ox + r.rect.x() * s, oy + r.rect.y() * s, r.rect.width() * s, r.rect.height() * s)
+            p.setPen(QPen(c, 2, Qt.DashLine))
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(box)
+            y = oy + r.line_y * s
+            p.setPen(QPen(QColor("#ff3030"), 3))
+            p.drawLine(int(box.left() - 6), int(y), int(box.right() + 6), int(y))
+            label = f"{r.level:.0f}%" + ("?" if r.confidence < 0.5 else "")
+            tw = p.fontMetrics().horizontalAdvance(label) + 8
+            lx = box.center().x() - tw / 2
+            p.fillRect(QRectF(lx, box.top() - 18, tw, 16), QColor(0, 0, 0, 190))
+            p.setPen(c if r.tank != "Preto" else QColor("#ffffff"))
+            p.drawText(QRectF(lx, box.top() - 18, tw, 16), Qt.AlignCenter, label)
+        if self.drag:
+            p.setPen(QPen(QColor("#ffffff"), 1, Qt.DashLine))
+            a, b = self.drag
+            p.drawRect(QRectF(a, b).normalized())
+
+
+class PhotoLevelsDialog(QDialog):
+    """Reads the ink levels from a photo of the tank windows."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Ler níveis de tinta de uma foto")
+        self.resize(900, 700)
+        lay = QVBoxLayout(self)
+        t = QLabel("<p><b>1.</b> Tire uma foto de frente dos tanques, com boa luz e sem reflexo nas janelas, e abra-a. "
+                   "<b>2.</b> Arraste um retângulo sobre cada janela, <b>da linha inferior até a linha superior</b> "
+                   "(a linha inferior vale 0% e a superior 100%). A ordem não importa: o programa reconhece a cor. "
+                   "<b>3.</b> Confira a linha vermelha em cada tanque; marque de novo se estiver errada.</p>")
+        t.setWordWrap(True)
+        lay.addWidget(t)
+        row = QHBoxLayout()
+        ob = QPushButton("Abrir foto...")
+        ob.clicked.connect(self.open)
+        cb = QPushButton("Limpar marcações")
+        cb.clicked.connect(self.clear)
+        row.addWidget(ob)
+        row.addWidget(cb)
+        row.addStretch()
+        lay.addLayout(row)
+        self.canvas = PhotoCanvas(self.add_rect)
+        lay.addWidget(self.canvas, 1)
+        self.msg = QLabel()
+        self.msg.setWordWrap(True)
+        lay.addWidget(self.msg)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText("Usar estes níveis")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def open(self, path=None):
+        from PySide6.QtWidgets import QFileDialog
+
+        from ..core import inkphoto
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, "Foto dos tanques", "",
+                                                  "Imagens (*.jpg *.jpeg *.png *.webp *.bmp)")
+        if not path:
+            return
+        try:
+            self.canvas.set_image(inkphoto.load(path))
+        except ValueError as e:
+            error_box(self, "Foto", str(e))
+            return
+        self.msg.setText("Marque as quatro janelas.")
+
+    def add_rect(self, rect):
+        from ..core import inkphoto
+        try:
+            r = inkphoto.analyse(self.canvas.img, rect)
+        except ValueError as e:
+            self.msg.setText(str(e))
+            return
+        # a new mark of the same colour replaces the old one
+        self.canvas.readings = [x for x in self.canvas.readings if x.tank != r.tank] + [r]
+        self.show_summary()
+
+    def clear(self):
+        self.canvas.readings = []
+        self.canvas.update()
+        self.show_summary()
+
+    def show_summary(self):
+        rs = sorted(self.canvas.readings, key=lambda r: ["Preto", "Ciano", "Magenta", "Amarelo"].index(r.tank))
+        parts = [f"{r.tank}: {r.level:.0f}%" + (" (confira: pouco contraste)" if r.confidence < 0.5 else "")
+                 for r in rs]
+        falta = [t for t in ("Preto", "Ciano", "Magenta", "Amarelo") if t not in {r.tank for r in rs}]
+        self.msg.setText(" · ".join(parts) + (f"<br>Falta marcar: {', '.join(falta)}" if falta else ""))
+
+    def levels(self) -> dict:
+        return {r.tank: r.level for r in self.canvas.readings}

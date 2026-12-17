@@ -28,7 +28,10 @@ A L4150 não tem sensor de nível: a página de status da impressora desenha os 
 responde "desconhecido" e o USB devolve 105% fixo. Por isso o nível é **estimado**:
 
 1. Em **Status → Informar níveis / recarga**, você informa o nível de cada tanque (0% a 100%), olhando a
-   janela frontal. Na recarga, marque **Recarga** (o nível vai para 100%).
+   janela frontal, ou usa **Ler de uma foto dos tanques**: abra uma foto de frente e arraste um retângulo sobre
+   cada janela, da linha inferior (0%) até a superior (100%). O programa reconhece a cor de cada tanque, mostra a
+   linha da tinta que encontrou e preenche os valores, que ainda podem ser ajustados. Na recarga, marque
+   **Recarga** (o nível vai para 100%).
 2. O programa desconta o rendimento da Epson para a L4150 (folheto L4150/L4160, ISO 24711/24712):
    **7.500 páginas por tanque de preto** e **6.000 páginas coloridas por tanque de cor**. Páginas P&B gastam
    preto; páginas coloridas gastam ciano, magenta, amarelo e também preto. Os contadores de páginas P&B e
@@ -41,7 +44,19 @@ responde "desconhecido" e o USB devolve 105% fixo. Por isso o nível é **estima
 5. Abaixo de 20% (ajustável), o tanque fica vermelho e o programa avisa uma vez na bandeja.
 
 A estimativa erra conforme o que se imprime (foto gasta muito mais que texto): confira o tanque de vez em quando
-e corrija o nível.
+e corrija o nível; a foto torna essa conferência mais rápida e mais repetível.
+
+Leitura pela foto (`core/inkphoto.py`): a cor do tanque sai dos pixels mais saturados (escuro e sem cor = preto),
+o perfil vertical mede escuridão (preto) ou saturação (cores) no meio da janela, o limite entre tinta e vazio é o
+de Otsu, e o nível é onde a tinta termina por pelo menos 10% da altura (uma faixa de reflexo é mais fina). Em
+fotos sintéticas (luz desigual, reflexo, ruído, JPEG, foto torta até 2°, marcação com folga de até 8 px) o erro
+foi de 0,8 ponto em média e 2,9 no máximo, com a cor certa em 20 de 20 tanques. **Ainda não foi medido numa foto
+real.** Pouco contraste entre tinta e vazio aparece como "?" para conferir.
+
+Na tela de Status o tanque preto é desenhado 1,8 vez mais largo, com a mesma altura: a garrafa de preto tem
+127 ml e as coloridas 70 ml (folheto da L4150), e o manual da Epson desenha a janela do preto mais larga.
+
+Testes sem impressora: `cd monitor && QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v`.
 
 ## Como acessa a impressora
 
@@ -67,7 +82,7 @@ Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
-sudo apt install ./monitor/dist/l4150-monitor_0.2.0-1_all.deb
+sudo apt install ./monitor/dist/l4150-monitor_0.3.0-1_all.deb
 ```
 
 No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o

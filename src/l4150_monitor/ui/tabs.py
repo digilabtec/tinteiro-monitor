@@ -20,6 +20,9 @@ from .dialogs import (AlignmentWizard, GuidedCleaningDialog, InkLevelsDialog, In
                       WifiSetupDialog)
 
 TANKS = [("Preto", "#222222"), ("Ciano", "#00a3e0"), ("Magenta", "#e0007a"), ("Amarelo", "#f2d600")]
+# The black tank has the same height as the colour tanks but is wider: its bottle is 127 ml against
+# 70 ml (L4150 brochure), and the Epson manual draws its window about twice as wide.
+TANK_WIDTH = {"Preto": 127 / 70}
 PT_KEYS = {
     "Printer Status": "Status", "Firmware": "Firmware", "Serial Number": "Número de série",
     "Network MAC Address": "MAC (rede)", "Wi-Fi Direct MAC Address": "MAC (Wi-Fi Direct)",
@@ -105,9 +108,10 @@ class StatusTab(Tab):
         row = QHBoxLayout()
         self.tanks = {}
         for name, color in TANKS:
-            w = TankWidget(name, color)
+            ratio = TANK_WIDTH.get(name, 1.0)
+            w = TankWidget(name, color, ratio)
             self.tanks[name] = w
-            row.addWidget(w)
+            row.addWidget(w, round(10 * ratio))
         tl.addLayout(row)
         rb = QPushButton("Informar níveis / recarga...")
         rb.clicked.connect(self.enter_levels)
