@@ -6,17 +6,18 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout,
-                               QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
+                               QDoubleSpinBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
-                               QSpinBox, QVBoxLayout, QWidget)
+                               QSpinBox, QSystemTrayIcon, QVBoxLayout, QWidget)
 
 from .. import __version__
-from ..core import cupsq, history, infopage, netstatus, scanqa, usb, waste
+from ..core import cupsq, history, infopage, ink, netstatus, scanqa, usb, waste
 from ..core.config import AUTOSTART_FILE, BACKUP_DIR, SCAN_DIR
 from ..core.webconfig import WebConfig
 from .base import (StatusLight, TankWidget, confirm, error_box, fill_table, heading, info_box,
                    kv_table, run_async)
-from .dialogs import AlignmentWizard, GuidedCleaningDialog, InstallReinkpyDialog, WifiSetupDialog
+from .dialogs import (AlignmentWizard, GuidedCleaningDialog, InkLevelsDialog, InstallReinkpyDialog,
+                      WifiSetupDialog)
 
 TANKS = [("Preto", "#222222"), ("Ciano", "#00a3e0"), ("Magenta", "#e0007a"), ("Amarelo", "#f2d600")]
 PT_KEYS = {
@@ -97,10 +98,10 @@ class StatusTab(Tab):
 
         tanks = QGroupBox("Tanques de tinta")
         tl = QVBoxLayout(tanks)
-        note = QLabel("A L4150 não tem sensor de nível: confira os tanques pela janela frontal. "
-                      "Abaixo, o tempo e as páginas desde a última recarga registrada.")
-        note.setWordWrap(True)
-        tl.addWidget(note)
+        self.ink_note = QLabel("A L4150 não tem sensor de nível. Informe o nível que você vê nos tanques; o "
+                               "programa estima o gasto pelas páginas impressas e pelas limpezas.")
+        self.ink_note.setWordWrap(True)
+        tl.addWidget(self.ink_note)
         row = QHBoxLayout()
         self.tanks = {}
         for name, color in TANKS:
@@ -108,9 +109,12 @@ class StatusTab(Tab):
             self.tanks[name] = w
             row.addWidget(w)
         tl.addLayout(row)
-        rb = QPushButton("Registrar recarga de tinta...")
-        rb.clicked.connect(self.register_refill)
+        rb = QPushButton("Informar níveis / recarga...")
+        rb.clicked.connect(self.enter_levels)
         tl.addWidget(rb, 0, Qt.AlignLeft)
+        self.estimates = []
+        self.last_pages = None
+        self.counters = (None, None)
         lay.addWidget(tanks, 1)
 
         actions = QHBoxLayout()
@@ -148,26 +152,72 @@ class StatusTab(Tab):
         self.update_tanks(st.page_count)
 
     def update_tanks(self, pages=None):
-        refills = history.last_refills()
-        for name, w in self.tanks.items():
-            if name in refills:
-                ts, p0 = refills[name]
-                days = (datetime.now() - datetime.fromisoformat(ts)).days
-                extra = f", {pages - p0} pág." if pages is not None and p0 is not None else ""
-                w.set_note(f"recarga há {days} dia(s){extra}")
-            else:
-                w.set_note("sem recarga registrada")
-
-    def register_refill(self):
-        color, ok = QInputDialog.getItem(self, "Recarga de tinta", "Qual tanque foi recarregado?",
-                                         [n for n, _ in TANKS] + ["Todos"], 0, False)
-        if not ok:
+        """Re-estimates the levels; reads the B&W/colour counters only when the page total changed."""
+        if pages is not None and pages == self.last_pages and self.estimates:
             return
-        pages = self.ctx.status.page_count if self.ctx.status else None
-        for c in ([n for n, _ in TANKS] if color == "Todos" else [color]):
-            history.add_refill(c, pages)
-        self.update_tanks(pages)
-        self.ctx.log_changed.emit()
+        self.last_pages = pages
+
+        def work():
+            if self.ctx.host:
+                try:
+                    self.counters = ink.page_counters(WebConfig(self.ctx.host).counters())
+                except Exception:  # noqa: BLE001  (offline: keep the last counters)
+                    pass
+            return ink.estimate(self.model(), *self.counters)
+        run_async(work, on_done=self.show_estimates)
+
+    def model(self):
+        s = self.ctx.settings
+        return ink.Model(s.ink_yield_black, s.ink_yield_color, s.ink_clean_pct)
+
+    def show_estimates(self, estimates):
+        self.estimates = estimates
+        warn = self.ctx.settings.ink_warn_pct
+        for e in estimates:
+            w = self.tanks[e.tank]
+            if not e.known:
+                w.set_level(None, "informe o nível", warn)
+                continue
+            days = (datetime.now() - datetime.fromisoformat(e.set_at)).days
+            parts = [f"informado {e.set_level:.0f}% há {days} d"]
+            if e.pages_bw or e.pages_color:
+                parts.append(f"{e.pages_bw + e.pages_color} pág.")
+            if e.cleanings:
+                parts.append(f"{e.cleanings} limp.")
+            w.set_level(e.level, " · ".join(parts), warn)
+            if e.level < warn and not ink.warned_since(e.tank, e.set_at):
+                history.log("ink_low", f"{e.tank} ≈ {e.level:.0f}%")
+                self.ctx.log_changed.emit()
+                tray = getattr(self.win, "tray", None)
+                if tray and self.ctx.settings.notify:
+                    tray.showMessage("Tinta baixa (estimada)",
+                                     f"{e.tank}: cerca de {e.level:.0f}%. Confira o tanque e recarregue.",
+                                     QSystemTrayIcon.Warning)
+
+    def enter_levels(self):
+        current = self.estimates or ink.estimate(self.model(), *self.counters)
+        d = InkLevelsDialog(current, self)
+        if not d.exec():
+            return
+        levels, refilled = d.values()
+
+        def work():
+            if self.ctx.host:
+                try:
+                    self.counters = ink.page_counters(WebConfig(self.ctx.host).counters())
+                except Exception:  # noqa: BLE001
+                    pass
+            changes = ink.set_levels(self.model(), levels, refilled, *self.counters)
+            return changes, ink.estimate(self.model(), *self.counters)
+
+        def done(res):
+            changes, estimates = res
+            self.show_estimates(estimates)
+            self.ctx.log_changed.emit()
+            if changes:
+                info_box(self, "Estimativa ajustada", "A estimativa passou a seguir o seu uso:\n" + "\n".join(
+                    f"{t}: fator {a:.2f} → {b:.2f}" for t, (a, b) in changes.items()))
+        run_async(work, on_done=done, on_error=lambda m: error_box(self, "Níveis de tinta", m))
 
     def usb_status(self):
         def done(st):
@@ -608,6 +658,38 @@ class SettingsTab(Tab):
         self.pform.addRow(b3)
         lay.addWidget(prn)
 
+        inkbox = QGroupBox("Estimativa de tinta")
+        inf = QFormLayout(inkbox)
+        s0 = ctx.settings
+        self.y_black = QSpinBox()
+        self.y_black.setRange(500, 50000)
+        self.y_black.setSuffix(" páginas")
+        self.y_black.setValue(s0.ink_yield_black)
+        self.y_color = QSpinBox()
+        self.y_color.setRange(500, 50000)
+        self.y_color.setSuffix(" páginas")
+        self.y_color.setValue(s0.ink_yield_color)
+        self.clean_pct = QDoubleSpinBox()
+        self.clean_pct.setRange(0.0, 20.0)
+        self.clean_pct.setSingleStep(0.5)
+        self.clean_pct.setSuffix(" % por tanque")
+        self.clean_pct.setValue(s0.ink_clean_pct)
+        self.ink_warn = QSpinBox()
+        self.ink_warn.setRange(5, 50)
+        self.ink_warn.setSuffix(" %")
+        self.ink_warn.setValue(s0.ink_warn_pct)
+        inf.addRow("Rendimento de um tanque de preto:", self.y_black)
+        inf.addRow("Rendimento de um tanque colorido:", self.y_color)
+        inf.addRow("Gasto de uma limpeza de cabeça:", self.clean_pct)
+        inf.addRow("Avisar quando ficar abaixo de:", self.ink_warn)
+        src = QLabel("Rendimento: folheto da Epson L4150 (ISO 24711/24712: 7.500 páginas de preto, 6.000 coloridas). "
+                     "O gasto da limpeza não é publicado pela Epson; a estimativa se corrige quando você informa o "
+                     "nível de novo. Limpezas feitas pelo botão da impressora não são contadas.")
+        src.setWordWrap(True)
+        src.setStyleSheet("color: #666")
+        inf.addRow(src)
+        lay.addWidget(inkbox)
+
         mon = QGroupBox("Monitoramento e conexão")
         mf = QFormLayout(mon)
         s = ctx.settings
@@ -725,6 +807,8 @@ class SettingsTab(Tab):
         s.poll_seconds, s.notify = self.poll.value(), self.notify.isChecked()
         s.host, s.usb_queue, s.net_queue = self.host.text().strip(), self.usbq.text().strip(), self.netq.text().strip()
         s.waste_ref_a, s.waste_ref_b, s.cleanings_warn_per_day = self.ref_a.value(), self.ref_b.value(), self.warn.value()
+        s.ink_yield_black, s.ink_yield_color = self.y_black.value(), self.y_color.value()
+        s.ink_clean_pct, s.ink_warn_pct = self.clean_pct.value(), self.ink_warn.value()
         s.save()
         set_autostart(self.autostart.isChecked())
         self.win.apply_settings()

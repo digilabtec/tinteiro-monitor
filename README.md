@@ -9,7 +9,7 @@ por scan e o histórico.
 
 | Aba | Funções |
 |---|---|
-| Status | Estado ao vivo pela rede (SNMP): ociosa, imprimindo, erros (sem papel, papel preso, tampa aberta...), alertas, total de páginas. Status detalhado pelo USB (`escputil -s`). Tanques: a L4150 não tem sensor de nível; o programa mostra o tempo e as páginas desde a última recarga registrada. |
+| Status | Estado ao vivo pela rede (SNMP): ociosa, imprimindo, erros (sem papel, papel preso, tampa aberta...), alertas, total de páginas. Status detalhado pelo USB (`escputil -s`). Tanques com **nível estimado**: você informa o nível que vê nos tanques e o programa desconta as páginas e as limpezas (ver abaixo). |
 | Manutenção | Teste de bicos, limpeza de cabeça, limpeza guiada (teste → falhas? → limpeza → espera → teste), alinhamento da cabeça (assistente sobre o `escputil -a`), limpeza das guias de papel, página de teste do sistema e página de informações. |
 | Almofadas | Lê, faz backup da EEPROM e zera os contadores das almofadas de tinta residual (reinkpy). |
 | Contadores | Os 21 contadores do Web Config (páginas P&B e coloridas, cópias, scans, por origem) e um histórico diário. |
@@ -21,6 +21,27 @@ por scan e o histórico.
 | Histórico | Tudo o que o programa fez e os erros que a impressora informou. |
 
 Com a janela fechada, o programa continua na bandeja e avisa quando a impressora entra em erro.
+
+## Nível de tinta estimado
+
+A L4150 não tem sensor de nível: a página de status da impressora desenha os tanques sem nível, o SNMP
+responde "desconhecido" e o USB devolve 105% fixo. Por isso o nível é **estimado**:
+
+1. Em **Status → Informar níveis / recarga**, você informa o nível de cada tanque (0% a 100%), olhando a
+   janela frontal. Na recarga, marque **Recarga** (o nível vai para 100%).
+2. O programa desconta o rendimento da Epson para a L4150 (folheto L4150/L4160, ISO 24711/24712):
+   **7.500 páginas por tanque de preto** e **6.000 páginas coloridas por tanque de cor**. Páginas P&B gastam
+   preto; páginas coloridas gastam ciano, magenta, amarelo e também preto. Os contadores de páginas P&B e
+   coloridas vêm do Web Config.
+3. Cada limpeza de cabeça feita pelo programa desconta **1% de cada tanque** (a Epson não publica o valor;
+   ajustável em Configurações). Limpezas feitas pelo botão da impressora não são vistas.
+4. Quando você informa um nível de novo, o programa compara o que realmente baixou com o que estimou e ajusta
+   o fator daquele tanque (metade do caminho até a razão observada, entre 0,3 e 3). A estimativa melhora a cada
+   correção. A recarga não muda o fator.
+5. Abaixo de 20% (ajustável), o tanque fica vermelho e o programa avisa uma vez na bandeja.
+
+A estimativa erra conforme o que se imprime (foto gasta muito mais que texto): confira o tanque de vez em quando
+e corrija o nível.
 
 ## Como acessa a impressora
 
@@ -46,7 +67,7 @@ Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
-sudo apt install ./monitor/dist/l4150-monitor_0.1.1-1_all.deb
+sudo apt install ./monitor/dist/l4150-monitor_0.2.0-1_all.deb
 ```
 
 No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o
@@ -76,7 +97,7 @@ que uma L4150 travou (10921 e 13328), ajustáveis em Configurações.
   segue o código do gutenprint 5.3.5; **ainda não foi feito numa L4150**. Nada é gravado sem
   escolher *Salvar* no fim.
 - **Limpeza profunda (Power Cleaning)**: não disponível; o comando da Epson não é público.
-- **Nível de tinta**: a L4150 não tem sensor (o `escputil` responde 105% em todas as cores).
+- **Nível de tinta**: estimado, não medido (a L4150 não tem sensor). Ver *Nível de tinta estimado*.
 - Testes de 2026-12-16 (29 verificações automáticas na janela, com a impressora real): leituras,
   status pelo USB, backup da EEPROM, contadores, rede, padrões da fila, configurações, análise
   de qualidade, notificação de erro, teste de bicos e página de informações impressos pelo

@@ -1,4 +1,4 @@
-"""Local history in SQLite: maintenance events, counter snapshots and ink refills."""
+"""Local history in SQLite: maintenance events and counter snapshots (ink levels: see ink.py)."""
 import sqlite3
 import threading
 from datetime import datetime
@@ -11,7 +11,8 @@ _lock = threading.Lock()
 KINDS = {"nozzle": "Teste de bicos", "clean": "Limpeza de cabeça", "guided": "Limpeza guiada",
          "align": "Alinhamento", "paper": "Limpeza das guias", "waste_backup": "Backup da EEPROM",
          "waste_reset": "Reset da almofada", "refill": "Recarga de tinta", "setting": "Configuração",
-         "wifi": "Wi-Fi", "scan": "Análise de qualidade", "error": "Erro da impressora", "print": "Impressão"}
+         "wifi": "Wi-Fi", "scan": "Análise de qualidade", "error": "Erro da impressora", "print": "Impressão",
+         "ink": "Nível de tinta", "ink_low": "Tinta baixa (estimada)"}
 
 
 def _conn():
@@ -20,7 +21,6 @@ def _conn():
     c.execute("CREATE TABLE IF NOT EXISTS events (ts TEXT, kind TEXT, detail TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS counters (ts TEXT, total INT, color INT, bw INT, scans INT,"
               " waste_a INT, waste_b INT)")
-    c.execute("CREATE TABLE IF NOT EXISTS refills (ts TEXT, color TEXT, pages INT)")
     return c
 
 
@@ -61,15 +61,3 @@ def snapshot(total=None, color=None, bw=None, scans=None, waste_a=None, waste_b=
 def snapshots(limit: int = 365) -> list[tuple]:
     with _lock, _conn() as c:
         return c.execute("SELECT * FROM counters ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
-
-
-def add_refill(color: str, pages: int | None) -> None:
-    with _lock, _conn() as c:
-        c.execute("INSERT INTO refills VALUES (?,?,?)", (now(), color, pages))
-    log("refill", color)
-
-
-def last_refills() -> dict:
-    with _lock, _conn() as c:
-        rows = c.execute("SELECT color, MAX(ts), pages FROM refills GROUP BY color").fetchall()
-    return {color: (ts, pages) for color, ts, pages in rows}

@@ -39,6 +39,11 @@ class Settings:
     waste_ref_a: int = 10921
     waste_ref_b: int = 13328
     cleanings_warn_per_day: int = 3
+    # Ink estimate (Epson L4150 brochure, ISO 24711/24712): pages per bottle
+    ink_yield_black: int = 7500
+    ink_yield_color: int = 6000
+    ink_clean_pct: float = 1.0      # % of each tank per head cleaning (not published by Epson)
+    ink_warn_pct: int = 20
     extra: dict = field(default_factory=dict)
 
     @classmethod

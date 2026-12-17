@@ -145,15 +145,21 @@ class StatusLight(QWidget):
 
 
 class TankWidget(QWidget):
-    """Ink tank drawing. The L4150 has no level sensor: shows the color and the
-    time and pages since the last refill instead of a level."""
+    """Ink tank drawing with the estimated level. The L4150 has no level sensor:
+    the level is entered by the user and then estimated from pages and cleanings."""
 
     def __init__(self, name, color):
         super().__init__()
         self.name, self.color = name, QColor(color)
-        self.note = "verificar no tanque"
-        self.setMinimumSize(90, 150)
+        self.level = None
+        self.warn = 20
+        self.note = "informe o nível"
+        self.setMinimumSize(90, 170)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+
+    def set_level(self, level, note, warn=20):
+        self.level, self.note, self.warn = level, note, warn
+        self.update()
 
     def set_note(self, note):
         self.note = note
@@ -163,31 +169,48 @@ class TankWidget(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
-        tw, th = min(56, w - 20), h - 60
+        tw, th = min(56, w - 20), h - 78
         x, y = (w - tw) // 2, 10
-        p.setPen(QPen(QColor("#555"), 2))
+        low = self.level is not None and self.level < self.warn
+        p.setPen(QPen(QColor("#d64541" if low else "#555"), 3 if low else 2))
         p.setBrush(QColor("#f4f4f4"))
         p.drawRoundedRect(QRectF(x, y, tw, th), 6, 6)
-        fill = QColor(self.color)
-        fill.setAlpha(60)
-        p.setBrush(fill)
-        p.setPen(Qt.NoPen)
-        p.drawRoundedRect(QRectF(x + 4, y + 4, tw - 8, th - 8), 4, 4)
-        p.setBrush(self.color)
-        p.drawRoundedRect(QRectF(x + 4, y + 4, tw - 8, 10), 3, 3)  # color cap, not a level
-        p.setPen(QColor("#777"))
-        big = p.font()
-        big.setPointSizeF(big.pointSizeF() * 2)
-        p.setFont(big)
-        p.drawText(QRectF(x, y, tw, th), Qt.AlignCenter, "?")
-        p.setFont(self.font())
+        inner = QRectF(x + 4, y + 4, tw - 8, th - 8)
+        if self.level is None:
+            fill = QColor(self.color)
+            fill.setAlpha(45)
+            p.setBrush(fill)
+            p.setPen(Qt.NoPen)
+            p.drawRoundedRect(inner, 4, 4)
+            p.setPen(QColor("#777"))
+            big = p.font()
+            big.setPointSizeF(big.pointSizeF() * 2)
+            p.setFont(big)
+            p.drawText(QRectF(x, y, tw, th), Qt.AlignCenter, "?")
+            p.setFont(self.font())
+        else:
+            frac = max(0.0, min(1.0, self.level / 100.0))
+            fh = inner.height() * frac
+            p.setPen(Qt.NoPen)
+            p.setBrush(self.color)
+            p.drawRoundedRect(QRectF(inner.x(), inner.bottom() - fh, inner.width(), fh), 4, 4)
+            p.setPen(QPen(QColor("#888"), 1, Qt.DotLine))
+            yw = inner.bottom() - inner.height() * self.warn / 100.0
+            p.drawLine(int(inner.x()), int(yw), int(inner.right()), int(yw))
         p.setPen(QColor("#222"))
         p.drawText(QRectF(0, y + th + 4, w, 18), Qt.AlignHCenter, self.name)
+        if self.level is not None:
+            f = p.font()
+            f.setBold(True)
+            p.setFont(f)
+            p.setPen(QColor("#d64541" if low else "#222"))
+            p.drawText(QRectF(0, y + th + 20, w, 18), Qt.AlignHCenter, f"≈ {self.level:.0f}%")
+            p.setFont(self.font())
         p.setPen(QColor("#666"))
         f = p.font()
         f.setPointSizeF(f.pointSizeF() * 0.85)
         p.setFont(f)
-        p.drawText(QRectF(0, y + th + 22, w, 30), Qt.AlignHCenter | Qt.TextWordWrap, self.note)
+        p.drawText(QRectF(0, y + th + 38, w, 34), Qt.AlignHCenter | Qt.TextWordWrap, self.note)
 
 
 def heading(text) -> QLabel:

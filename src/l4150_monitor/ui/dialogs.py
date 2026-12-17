@@ -435,3 +435,47 @@ class InstallReinkpyDialog(QDialog):
         self.log.appendPlainText("\n".join(lines) + "\nERRO: " + m)
         self.go.setEnabled(True)
         error_box(self, "reinkpy", m)
+
+
+# ------------------------------------------------------------------------------- ink
+class InkLevelsDialog(QDialog):
+    """Enter the level of each tank, as seen through the tank window."""
+
+    def __init__(self, estimates, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Informar níveis de tinta")
+        self.setMinimumWidth(520)
+        lay = QVBoxLayout(self)
+        t = QLabel("<p>Olhe os tanques pela janela frontal e informe quanto há em cada um, de 0% (vazio) a 100% "
+                   "(cheio, na linha superior). A partir daí o programa estima o gasto pelas páginas impressas e "
+                   "pelas limpezas.</p><p>Se você corrigir um nível que já estava sendo estimado, a estimativa "
+                   "daquele tanque se ajusta ao seu uso. Marque <b>Recarga</b> quando tiver acabado de colocar "
+                   "tinta.</p>")
+        t.setWordWrap(True)
+        lay.addWidget(t)
+        form = QFormLayout()
+        self.spins, self.refill = {}, {}
+        for e in estimates:
+            row = QHBoxLayout()
+            sp = QSpinBox()
+            sp.setRange(0, 100)
+            sp.setSuffix(" %")
+            sp.setValue(round(e.level) if e.known else 50)
+            cb = QCheckBox("Recarga")
+            cb.toggled.connect(lambda on, s=sp: on and s.setValue(100))
+            row.addWidget(sp)
+            row.addWidget(cb)
+            hint = QLabel(f"estimado: {e.level:.0f}%" if e.known else "ainda não informado")
+            hint.setStyleSheet("color: #666")
+            row.addWidget(hint, 1)
+            self.spins[e.tank], self.refill[e.tank] = sp, cb
+            form.addRow(f"{e.tank}:", row)
+        lay.addLayout(form)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def values(self):
+        return ({t: float(sp.value()) for t, sp in self.spins.items()},
+                {t for t, cb in self.refill.items() if cb.isChecked()})

@@ -95,6 +95,8 @@ class MainWindow(QMainWindow):
     def apply_settings(self):
         self.timer.start(max(15, self.ctx.settings.poll_seconds) * 1000)
         self.waste.update_env()
+        self.status_tab.estimates = []  # re-estimate with the new settings
+        self.status_tab.update_tanks(self.ctx.status.page_count if self.ctx.status else None)
 
     def first_load(self):
         self.statusBar().showMessage("Procurando a impressora na rede...")

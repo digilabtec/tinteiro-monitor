@@ -36,7 +36,7 @@ Architecture: all
 Maintainer: Andre A. Prado <digilabtec.hd@gmail.com>
 Installed-Size: $SIZE
 Depends: python3 (>= 3.10), python3-pyside6.qtwidgets | python3-venv, cups-client, escputil, avahi-utils
-Recommends: python3-pyside6.qtsvg, printer-driver-escpr, sane-utils, python3-numpy, python3-pil, git, python3-venv, libnotify-bin
+Recommends: python3-pyside6.qtsvg, qt6-translations-l10n, printer-driver-escpr, sane-utils, python3-numpy, python3-pil, git, python3-venv, libnotify-bin
 Section: utils
 Priority: optional
 Homepage: https://github.com/digilabtec/epson-l4150-toolkit

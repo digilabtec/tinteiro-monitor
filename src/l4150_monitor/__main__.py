@@ -22,6 +22,10 @@ def main(argv=None):
     from .ui.base import AppContext
 
     app = QApplication(sys.argv[:1])
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+    qt_tr = QTranslator(app)  # standard buttons (Yes, No, Save, Close...) in the user's language
+    if qt_tr.load(QLocale.system(), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(qt_tr)
     app.setApplicationName(APP_ID)
     app.setApplicationDisplayName(APP_NAME)
     app.setDesktopFileName(APP_ID)
