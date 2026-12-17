@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "l4150-monitor"
-version = "0.1.0"
+version = "0.1.1"
 description = "Manutenção e monitoramento da Epson L4150 / ET-2700 no Linux"
 readme = "README.md"
 license = { text = "Apache-2.0" }

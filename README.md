@@ -46,7 +46,7 @@ Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
-sudo apt install ./monitor/dist/l4150-monitor_0.1.0-1_all.deb
+sudo apt install ./monitor/dist/l4150-monitor_0.1.1-1_all.deb
 ```
 
 No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o
@@ -77,9 +77,13 @@ que uma L4150 travou (10921 e 13328), ajustáveis em Configurações.
   escolher *Salvar* no fim.
 - **Limpeza profunda (Power Cleaning)**: não disponível; o comando da Epson não é público.
 - **Nível de tinta**: a L4150 não tem sensor (o `escputil` responde 105% em todas as cores).
-- Ativar/desativar o Wi-Fi Direct e configurar o Wi-Fi pelo programa não foram testados nesta
-  versão (o fluxo do Wi-Fi é o mesmo usado manualmente em 2026-12-16). Economia de energia foi
-  testada reenviando os valores atuais.
+- Testes de 2026-12-16 (29 verificações automáticas na janela, com a impressora real): leituras,
+  status pelo USB, backup da EEPROM, contadores, rede, padrões da fila, configurações, análise
+  de qualidade, notificação de erro, teste de bicos e página de informações impressos pelo
+  programa, e a recusa de usar o USB enquanto a impressora imprime. Testados só com o envio
+  simulado (a janela conduz os passos, mas nada foi gravado na impressora): reset da almofada,
+  configurar o Wi-Fi, ativar/desativar o Wi-Fi Direct, alinhamento (com `escputil` simulado) e a
+  limpeza guiada. Economia de energia foi testada reenviando os valores atuais.
 
 ## Dados do programa
 

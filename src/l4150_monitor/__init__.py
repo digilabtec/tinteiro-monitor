@@ -1,5 +1,5 @@
 """Manutenção e monitoramento da Epson L4150 / ET-2700 no Linux."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 APP_ID = "l4150-monitor"
 APP_NAME = "Monitor L4150"

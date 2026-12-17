@@ -1,6 +1,6 @@
 # Maintainer: Andre A. Prado <digilabtec.hd@gmail.com>
 pkgname=l4150-monitor
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Manutenção e monitoramento da Epson L4150 / ET-2700: status, bicos, limpeza, alinhamento, almofadas e Wi-Fi"
 arch=('any')

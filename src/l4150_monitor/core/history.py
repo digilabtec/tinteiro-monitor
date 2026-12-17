@@ -35,7 +35,7 @@ def log(kind: str, detail: str = "") -> None:
 
 def events(limit: int = 500) -> list[tuple]:
     with _lock, _conn() as c:
-        return c.execute("SELECT ts, kind, detail FROM events ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+        return c.execute("SELECT ts, kind, detail FROM events ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
 
 
 def count_today(*kinds: str) -> int:
@@ -60,7 +60,7 @@ def snapshot(total=None, color=None, bw=None, scans=None, waste_a=None, waste_b=
 
 def snapshots(limit: int = 365) -> list[tuple]:
     with _lock, _conn() as c:
-        return c.execute("SELECT * FROM counters ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+        return c.execute("SELECT * FROM counters ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
 
 
 def add_refill(color: str, pages: int | None) -> None:
