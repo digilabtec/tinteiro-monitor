@@ -1,0 +1,18 @@
+#!/bin/sh
+# Launcher for Debian/Ubuntu. Uses the distribution's PySide6 when present
+# (Debian 13, Ubuntu 26.04 and later). Where it is not packaged (Ubuntu 24.04),
+# installs PySide6-Essentials from PyPI once, into the user's own environment.
+set -e
+if python3 -c 'import PySide6.QtWidgets' 2>/dev/null; then
+    exec python3 -m l4150_monitor "$@"
+fi
+VENV="${XDG_DATA_HOME:-$HOME/.local/share}/l4150-monitor/qt"
+if ! "$VENV/bin/python" -c 'import PySide6.QtWidgets' 2>/dev/null; then
+    msg="Primeira execução: instalando PySide6 em $VENV (cerca de 100 MB)..."
+    echo "$msg" >&2
+    command -v notify-send >/dev/null && notify-send "Monitor L4150" "$msg" || true
+    python3 -m venv --system-site-packages "$VENV"
+    "$VENV/bin/python" -m pip install --quiet --upgrade pip
+    "$VENV/bin/python" -m pip install --quiet "PySide6-Essentials>=6.4"
+fi
+exec "$VENV/bin/python" -m l4150_monitor "$@"

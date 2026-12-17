@@ -1,0 +1,91 @@
+# Monitor L4150
+
+Programa gráfico (PySide6) de manutenção e monitoramento da **Epson L4150**, que tem o mesmo
+hardware da **Epson ET-2700**. Reúne no Linux o que o monitor de status e a aba de manutenção
+do driver oferecem no Windows, e acrescenta o contador das almofadas, a análise de qualidade
+por scan e o histórico.
+
+## O que faz
+
+| Aba | Funções |
+|---|---|
+| Status | Estado ao vivo pela rede (SNMP): ociosa, imprimindo, erros (sem papel, papel preso, tampa aberta...), alertas, total de páginas. Status detalhado pelo USB (`escputil -s`). Tanques: a L4150 não tem sensor de nível; o programa mostra o tempo e as páginas desde a última recarga registrada. |
+| Manutenção | Teste de bicos, limpeza de cabeça, limpeza guiada (teste → falhas? → limpeza → espera → teste), alinhamento da cabeça (assistente sobre o `escputil -a`), limpeza das guias de papel, página de teste do sistema e página de informações. |
+| Almofadas | Lê, faz backup da EEPROM e zera os contadores das almofadas de tinta residual (reinkpy). |
+| Contadores | Os 21 contadores do Web Config (páginas P&B e coloridas, cópias, scans, por origem) e um histórico diário. |
+| Rede | Wi-Fi e Wi-Fi Direct, configurar o Wi-Fi (a impressora busca as redes, você escolhe e digita a senha), ativar ou desativar o Wi-Fi Direct, criar a fila de impressão Wi-Fi, abrir o Web Config. |
+| Fila | Trabalhos nas filas USB e Wi-Fi, cancelar. |
+| Qualidade | Escaneia uma página impressa e mede faixas claras e densidade do preto. |
+| Informações | Firmware, número de série, MAC, hardware, filas, driver, ferramentas instaladas. |
+| Configurações | Economia de energia da impressora (repouso e desligamento automático), padrões de impressão por fila (qualidade, cor, tamanho, brilho, contraste, saturação), intervalo de monitoramento, notificações, iniciar com a sessão. |
+| Histórico | Tudo o que o programa fez e os erros que a impressora informou. |
+
+Com a janela fechada, o programa continua na bandeja e avisa quando a impressora entra em erro.
+
+## Como acessa a impressora
+
+- **Rede** (preferida, não ocupa o USB): SNMP (UDP 161) para o status e o Web Config (HTTP)
+  para contadores, rede e configurações. A impressora é encontrada por mDNS (avahi) ou pelo
+  endereço informado em Configurações.
+- **USB**: `escputil` (gutenprint) para teste de bicos, limpeza, status e alinhamento, e a
+  reinkpy para a almofada. Toda operação pelo USB espera a fila esvaziar, recusa rodar enquanto
+  a impressora imprime (pelo SNMP) e fecha o Epson Printer Utility. Acessar a L4150 no meio de
+  uma impressão faz ela reiniciar o USB.
+
+## Instalação
+
+**Arch / CachyOS / Manjaro**
+
+```bash
+cd monitor/packaging/arch && makepkg -si
+```
+
+Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e `epsonscan2`.
+
+**Debian 13+, Ubuntu 24.04+**
+
+```bash
+docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
+sudo apt install ./monitor/dist/l4150-monitor_0.1.0-1_all.deb
+```
+
+No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o
+`PySide6-Essentials` do PyPI em `~/.local/share/l4150-monitor/qt` (cerca de 100 MB). O driver é o
+pacote `printer-driver-escpr`; o `epsonscan2` vem do site da Epson.
+
+**Sem instalar (desenvolvimento)**
+
+```bash
+cd monitor/src && python3 -m l4150_monitor
+```
+
+## reinkpy (contador da almofada)
+
+A [reinkpy](https://codeberg.org/atufi/reinkpy) é AGPL-3.0-or-later e não vem com o programa.
+Na aba Almofadas, **Instalar reinkpy** cria `~/.local/share/l4150-monitor/venv` e instala a
+biblioteca do Codeberg (precisa de `git` e internet). O programa a executa num processo
+separado (`core/waste_helper.py`), sem importá-la.
+
+O limite das almofadas não é publicado pela Epson. As barras usam como referência os valores em
+que uma L4150 travou (10921 e 13328), ajustáveis em Configurações.
+
+## Limitações
+
+- **Alinhamento da cabeça**: usa o modelo ET-2700 do gutenprint, que avisa que o procedimento não
+  é aprovado pela Epson. A conversa com o `escputil` foi testada com um `escputil` simulado que
+  segue o código do gutenprint 5.3.5; **ainda não foi feito numa L4150**. Nada é gravado sem
+  escolher *Salvar* no fim.
+- **Limpeza profunda (Power Cleaning)**: não disponível; o comando da Epson não é público.
+- **Nível de tinta**: a L4150 não tem sensor (o `escputil` responde 105% em todas as cores).
+- Ativar/desativar o Wi-Fi Direct e configurar o Wi-Fi pelo programa não foram testados nesta
+  versão (o fluxo do Wi-Fi é o mesmo usado manualmente em 2026-12-16). Economia de energia foi
+  testada reenviando os valores atuais.
+
+## Dados do programa
+
+- Configurações: `~/.config/l4150-monitor/settings.json`
+- Histórico, backups da EEPROM e scans: `~/.local/share/l4150-monitor/`
+
+## Licença
+
+Apache 2.0. Usa em tempo de execução o escputil (gutenprint, GPL), o CUPS, o SANE e o PySide6 (LGPL).

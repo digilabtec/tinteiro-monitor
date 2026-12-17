@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "l4150-monitor"
+version = "0.1.0"
+description = "Manutenção e monitoramento da Epson L4150 / ET-2700 no Linux"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Andre A. Prado", email = "digilabtec.hd@gmail.com" }]
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.4"]
+
+[project.optional-dependencies]
+scan = ["numpy", "pillow"]
+
+[project.scripts]
+l4150-monitor = "l4150_monitor.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+l4150_monitor = ["data/*"]
