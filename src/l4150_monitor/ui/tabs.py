@@ -130,7 +130,10 @@ class StatusTab(Tab):
         b3.clicked.connect(lambda: self.win.maint.nozzle())
         b4 = QPushButton("Limpeza guiada...")
         b4.clicked.connect(lambda: self.win.maint.guided())
-        for b in (b1, b2, b3, b4):
+        b5 = QPushButton("Imprimir arquivo (mede a tinta)...")
+        b5.setToolTip("Imprime um PDF ou PostScript e registra quanta tinta cada cor leva, para a estimativa.")
+        b5.clicked.connect(self.print_measured)
+        for b in (b1, b2, b3, b4, b5):
             actions.addWidget(b)
         actions.addStretch()
         lay.addLayout(actions)
@@ -185,7 +188,10 @@ class StatusTab(Tab):
             days = (datetime.now() - datetime.fromisoformat(e.set_at)).days
             parts = [f"informado {e.set_level:.0f}% há {days} d"]
             if e.pages_bw or e.pages_color:
-                parts.append(f"{e.pages_bw + e.pages_color} pág.")
+                n = f"{e.pages_bw + e.pages_color} pág."
+                if e.measured and e.measured.pages:
+                    n += f" ({e.measured.pages} medidas)"
+                parts.append(n)
             if e.cleanings:
                 parts.append(f"{e.cleanings} limp.")
             w.set_level(e.level, " · ".join(parts), warn)
@@ -222,6 +228,17 @@ class StatusTab(Tab):
                 info_box(self, "Estimativa ajustada", "A estimativa passou a seguir o seu uso:\n" + "\n".join(
                     f"{t}: fator {a:.2f} → {b:.2f}" for t, (a, b) in changes.items()))
         run_async(work, on_done=done, on_error=lambda m: error_box(self, "Níveis de tinta", m))
+
+    def print_measured(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Arquivo para imprimir", str(Path.home()),
+                                              "PDF ou PostScript (*.pdf *.ps *.eps)")
+        if not path:
+            return
+        title = Path(path).name
+        run_async(cupsq.print_file, self.ctx.usb_queue, path, title, {},
+                  on_done=lambda job: (info_box(self, "Impressão", f"{title} enviado ({job}). A cobertura foi registrada."),
+                                       self.update_tanks()),
+                  on_error=lambda m: error_box(self, "Impressão", m))
 
     def usb_status(self):
         def done(st):

@@ -13,13 +13,18 @@ estimate goes down with the pages printed and the head cleanings:
   estimate and the tank's correction factor moves halfway to that ratio
   (bounded 0.3 to 3). Refills reset the level but do not change the factor.
 
+- Jobs printed by this program are measured before printing (core/coverage.py): their pages use
+  coverage / `ref_cov` of a "reference page" instead of 1 page, per tank. `ref_cov` is 5%, the
+  coverage of the ISO test pattern on which Epson's yields are based. The pages of other programs
+  keep the average weight above (the user cannot read their spool files).
+
 Page counters come from the Web Config (B&W and colour pages); cleanings are the
 ones done through this program (history kind "clean"). Cleanings started from the
 printer's button are not seen.
 """
 from dataclasses import dataclass
 
-from . import history
+from . import coverage, history
 
 TANKS = ("Preto", "Ciano", "Magenta", "Amarelo")
 MIN_SAMPLE = 2.0          # % of estimated use needed before calibrating
@@ -31,13 +36,20 @@ class Model:
     yield_black: int = 7500
     yield_color: int = 6000
     clean_pct: float = 1.0
+    ref_cov: float = 0.05
 
-    def raw_use(self, tank: str, bw: int, color: int, cleanings: int) -> float:
-        """Estimated % used, before the tank's correction factor."""
+    def raw_use(self, tank: str, bw: int, color: int, cleanings: int,
+                measured: "coverage.Job | None" = None) -> float:
+        """Estimated % used, before the tank's correction factor.
+
+        `bw` and `color` are all pages counted by the printer; the ones in `measured` are taken
+        out of them and weighed by their real coverage instead of the average weight."""
+        m = measured or coverage.Job()
+        bw, color = max(0, bw - m.bw), max(0, color - m.color)
         if tank == "Preto":
-            pages = 100.0 * (bw + color) / self.yield_black
+            pages = 100.0 * (bw + color + m.of(tank) / self.ref_cov) / self.yield_black
         else:
-            pages = 100.0 * color / self.yield_color
+            pages = 100.0 * (color + m.of(tank) / self.ref_cov) / self.yield_color
         return pages + cleanings * self.clean_pct
 
 
@@ -51,6 +63,7 @@ class Estimate:
     pages_color: int = 0
     cleanings: int = 0
     factor: float = 1.0
+    measured: "coverage.Job | None" = None
 
     @property
     def known(self) -> bool:
@@ -88,8 +101,9 @@ def estimate(model: Model, bw: int | None, color: int | None) -> list[Estimate]:
         d_bw = max(0, (bw or bw0) - bw0) if bw0 is not None else 0
         d_col = max(0, (color or col0) - col0) if col0 is not None else 0
         n = cleanings_since(ts)
-        used = factor * model.raw_use(tank, d_bw, d_col, n)
-        out.append(Estimate(tank, max(0.0, lvl - used), lvl, ts, d_bw, d_col, n, factor))
+        job = coverage.since(ts)
+        used = factor * model.raw_use(tank, d_bw, d_col, n, job)
+        out.append(Estimate(tank, max(0.0, lvl - used), lvl, ts, d_bw, d_col, n, factor, job))
     return out
 
 
@@ -103,7 +117,7 @@ def set_levels(model: Model, levels: dict, refilled: set, bw: int | None, color:
         e = current[tank]
         factor = e.factor
         if e.known and tank not in refilled:
-            raw = model.raw_use(tank, e.pages_bw, e.pages_color, e.cleanings)
+            raw = model.raw_use(tank, e.pages_bw, e.pages_color, e.cleanings, e.measured)
             observed = e.set_level - level
             if raw >= MIN_SAMPLE and observed > 0:
                 ratio = min(max(observed / raw, FACTOR_RANGE[0]), FACTOR_RANGE[1])

@@ -41,7 +41,14 @@ responde "desconhecido" e o USB devolve 105% fixo. Por isso o nível é **estima
 4. Quando você informa um nível de novo, o programa compara o que realmente baixou com o que estimou e ajusta
    o fator daquele tanque (metade do caminho até a razão observada, entre 0,3 e 3). A estimativa melhora a cada
    correção. A recarga não muda o fator.
-5. Abaixo de 20% (ajustável), o tanque fica vermelho e o programa avisa uma vez na bandeja.
+5. **Peso pela cobertura** (`core/coverage.py`): o que o programa imprime (páginas de manutenção e o botão
+   **Imprimir arquivo (mede a tinta)...** da aba Status, para PDF e PostScript) é medido antes de ir para a fila.
+   O Ghostscript renderiza cada página e o programa separa C, M, Y e K pixel a pixel (cinza e preto vão só para o
+   K; cor pura só para o tanque dela). Cada página pesa `cobertura ÷ 5%` de uma página de referência (5% é a
+   cobertura do padrão ISO em que o rendimento da Epson se baseia), por tanque, no lugar de 1 página. As páginas
+   de outros programas, do celular ou de outro PC continuam com o peso médio: o spool do CUPS só o root lê, e a
+   impressora não expõe um contador de tinta por cor (ver `SESSAO_2026-12-21.md`). Imagens (PNG, JPG) não são medidas.
+6. Abaixo de 20% (ajustável), o tanque fica vermelho e o programa avisa uma vez na bandeja.
 
 A estimativa erra conforme o que se imprime (foto gasta muito mais que texto): confira o tanque de vez em quando
 e corrija o nível; a foto torna essa conferência mais rápida e mais repetível.
@@ -66,9 +73,8 @@ pequenos no quadro), tiradas no mesmo minuto, ou seja, com os mesmos níveis rea
 
 Isso mede **consistência** entre fotos (média de 2,8 pontos), não exatidão contra o nível verdadeiro, que não
 tenho como medir. A linha lida cai na fronteira visível da tinta nas duas fotos conferidas a olho. Fotos largas
-e escuras dão menos contraste (confiança 0,6 a 0,8); a de perto é melhor. O valor de 0% depende de qual marca
-da janela é a "linha inferior": usei a mais baixa; se for o triângulo ▼ logo acima, os níveis ficam cerca de 6
-pontos menores.
+e escuras dão menos contraste (confiança 0,6 a 0,8); a de perto é melhor. O 0% é a marca mais baixa da janela (a barra logo abaixo do triângulo ▼, que aponta para ela), conforme
+a foto do dono da impressora; o 100% é a barra do topo.
 
 Na tela de Status o tanque preto é desenhado 1,8 vez mais largo, com a mesma altura: a garrafa de preto tem
 127 ml e as coloridas 70 ml (folheto da L4150), e o manual da Epson desenha a janela do preto mais larga.
@@ -99,7 +105,7 @@ Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
-sudo apt install ./monitor/dist/l4150-monitor_0.3.1-1_all.deb
+sudo apt install ./monitor/dist/l4150-monitor_0.3.2-1_all.deb
 ```
 
 No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o

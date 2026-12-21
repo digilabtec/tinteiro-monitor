@@ -64,6 +64,13 @@ def print_file(queue: str, path: str, title: str, opts: dict | None = None) -> s
     r = run(cmd + [str(path)])
     if not r.ok:
         raise RuntimeError(r.err.strip() or "lp falhou")
+    try:    # ink estimate: coverage of what this program prints (never blocks the printing)
+        from . import coverage
+        job = coverage.measure(str(path), int((opts or {}).get("copies", 1)))
+        if job:
+            coverage.record(title, job)
+    except Exception:  # noqa: BLE001
+        pass
     m = re.search(r"(\S+-\d+)", r.out)
     return m.group(1) if m else r.out.strip()
 

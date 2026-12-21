@@ -4,6 +4,7 @@ Run from monitor/: QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tes
 """
 import os
 import random
+import shutil
 import sys
 import tempfile
 import time
@@ -20,7 +21,7 @@ from PySide6.QtCore import QRect, QRectF  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402  (widgets are needed by test_photo_dialog too)
 
-from l4150_monitor.core import history, ink, inkphoto  # noqa: E402
+from l4150_monitor.core import coverage, history, ink, inkphoto  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 
@@ -140,6 +141,61 @@ class InkPhoto(unittest.TestCase):
         img, _ = synthetic_photo(self.CASES[0], 9)
         with self.assertRaises(ValueError):
             inkphoto.analyse(img, QRect(10, 10, 2, 5))
+
+
+class CoverageWeight(unittest.TestCase):
+    def setUp(self):
+        Path(TMP, "l4150-monitor", "history.sqlite3").unlink(missing_ok=True)
+        self.m = ink.Model()   # reference page = 5% coverage
+
+    def test_measured_job_replaces_average_weight(self):
+        ink.set_levels(self.m, {"Preto": 80, "Ciano": 60, "Magenta": 60, "Amarelo": 60}, set(), 0, 0)
+        time.sleep(1.1)
+        # 10 colour pages with 10% cyan only: twice the reference page, so 20 pages of cyan
+        coverage.record("t", coverage.Job(pages=10, bw=0, color=10, c=1.0))
+        e = {x.tank: x for x in ink.estimate(self.m, 0, 10)}
+        self.assertAlmostEqual(e["Ciano"].level, 60 - 100 * 20 / 6000, places=3)
+        self.assertAlmostEqual(e["Magenta"].level, 60, places=3)      # no magenta in the job
+        self.assertAlmostEqual(e["Preto"].level, 80, places=3)        # and no K
+
+    def test_unmeasured_pages_keep_average_weight(self):
+        ink.set_levels(self.m, {"Preto": 80, "Ciano": 60, "Magenta": 60, "Amarelo": 60}, set(), 0, 0)
+        time.sleep(1.1)
+        coverage.record("t", coverage.Job(pages=2, bw=2, k=0.1))      # 2 b&w pages, 5% each = reference
+        e = {x.tank: x for x in ink.estimate(self.m, 12, 0)}          # printer counted 12 pages
+        self.assertAlmostEqual(e["Preto"].level, 80 - 100 * (10 + 2) / 7500, places=3)
+
+    def test_jobs_before_the_level_do_not_count(self):
+        coverage.record("old", coverage.Job(pages=5, bw=5, k=1.0))
+        time.sleep(1.1)
+        ink.set_levels(self.m, {"Preto": 80, "Ciano": 60, "Magenta": 60, "Amarelo": 60}, set(), 0, 0)
+        self.assertEqual(coverage.since(ink.baselines()["Preto"][0]).pages, 0)
+
+
+@unittest.skipUnless(shutil.which("gs"), "ghostscript não instalado")
+class CoverageMeasure(unittest.TestCase):
+    def ps(self, color):
+        f = Path(TMP, "p.ps")
+        f.write_text(f"%!PS\n<< /PageSize [595 842] >> setpagedevice\n{color} setrgbcolor\n"
+                     "100 200 283 318 rectfill\nshowpage\n")
+        return str(f)
+
+    def test_pure_colours_go_to_their_own_ink(self):
+        area = 283 * 318 / (595 * 842)
+        cyan = coverage.measure(self.ps("0 1 1"))
+        self.assertAlmostEqual(cyan.c, area, delta=0.01)
+        self.assertLess(cyan.m + cyan.y + cyan.k, 0.002)
+        self.assertEqual((cyan.color, cyan.bw), (1, 0))
+        black = coverage.measure(self.ps("0 0 0"))      # black goes to K only, not to the colours
+        self.assertAlmostEqual(black.k, area, delta=0.01)
+        self.assertLess(black.c + black.m + black.y, 0.002)
+        self.assertEqual((black.color, black.bw), (0, 1))
+
+    def test_copies_and_unsupported_files(self):
+        self.assertEqual(coverage.measure(self.ps("0 0 0"), copies=3).pages, 3)
+        f = Path(TMP, "x.png")
+        f.write_bytes(b"x")
+        self.assertIsNone(coverage.measure(str(f)))
 
 
 if __name__ == "__main__":

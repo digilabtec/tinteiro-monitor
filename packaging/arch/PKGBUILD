@@ -1,6 +1,6 @@
 # Maintainer: Andre A. Prado <digilabtec.hd@gmail.com>
 pkgname=l4150-monitor
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc="Manutenção e monitoramento da Epson L4150 / ET-2700: status, bicos, limpeza, alinhamento, almofadas e Wi-Fi"
 arch=('any')
@@ -8,7 +8,8 @@ url="https://github.com/digilabtec/epson-l4150-toolkit"
 license=('Apache-2.0')
 depends=('python' 'pyside6' 'cups' 'gutenprint' 'avahi' 'hicolor-icon-theme')
 makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-optdepends=('qt6-translations: botões padrão (Sim, Não, Salvar) em português'
+optdepends=('ghostscript: mede a cobertura de tinta dos arquivos que o programa imprime'
+            'qt6-translations: botões padrão (Sim, Não, Salvar) em português'
             'epson-inkjet-printer-escpr: driver da fila de impressão (AUR)'
             'epsonscan2: scanner da L4150, para a análise de qualidade (AUR)'
             'sane: scanimage, para a análise de qualidade'
