@@ -560,7 +560,8 @@ class PhotoCanvas(QWidget):
             y = oy + r.line_y * s
             p.setPen(QPen(QColor("#ff3030"), 3))
             p.drawLine(int(box.left() - 6), int(y), int(box.right() + 6), int(y))
-            label = f"{r.level:.0f}%" + ("?" if r.confidence < 0.5 else "")
+            short = {"Preto": "BK", "Amarelo": "Y", "Magenta": "M", "Ciano": "C"}.get(r.tank, "")
+            label = f"{short} {r.level:.0f}%" + ("?" if r.confidence < 0.5 else "")
             tw = p.fontMetrics().horizontalAdvance(label) + 8
             lx = box.center().x() - tw / 2
             p.fillRect(QRectF(lx, box.top() - 18, tw, 16), QColor(0, 0, 0, 190))
@@ -581,9 +582,10 @@ class PhotoLevelsDialog(QDialog):
         self.resize(900, 700)
         lay = QVBoxLayout(self)
         t = QLabel("<p><b>1.</b> Tire uma foto de frente dos tanques, com boa luz e sem reflexo nas janelas, e abra-a. "
-                   "<b>2.</b> Arraste um retângulo sobre cada janela, <b>da linha inferior até a linha superior</b> "
-                   "(a linha inferior vale 0% e a superior 100%). A ordem não importa: o programa reconhece a cor. "
-                   "<b>3.</b> Confira a linha vermelha em cada tanque; marque de novo se estiver errada.</p>")
+                   "<b>2.</b> Escolha o tanque e arraste um retângulo sobre a janela dele, <b>da marca mais baixa "
+                   "(0%) até a mais alta (100%)</b>. A ordem na impressora é BK, Y, M, C, e o programa avança "
+                   "sozinho para o próximo. <b>3.</b> Confira a linha vermelha em cada tanque; para refazer um, "
+                   "escolha-o de novo e marque outra vez.</p>")
         t.setWordWrap(True)
         lay.addWidget(t)
         row = QHBoxLayout()
@@ -593,6 +595,15 @@ class PhotoLevelsDialog(QDialog):
         cb.clicked.connect(self.clear)
         row.addWidget(ob)
         row.addWidget(cb)
+        row.addSpacing(20)
+        row.addWidget(QLabel("Marcando:"))
+        self.order = [("Preto", "BK"), ("Amarelo", "Y"), ("Magenta", "M"), ("Ciano", "C")]
+        self.pick = QButtonGroup(self)
+        for i, (name, short) in enumerate(self.order):
+            rb = QRadioButton(f"{short} ({name})")
+            rb.setChecked(i == 0)
+            self.pick.addButton(rb, i)
+            row.addWidget(rb)
         row.addStretch()
         lay.addLayout(row)
         self.canvas = PhotoCanvas(self.add_rect)
@@ -624,13 +635,19 @@ class PhotoLevelsDialog(QDialog):
 
     def add_rect(self, rect):
         from ..core import inkphoto
+        tank = self.order[self.pick.checkedId()][0]
         try:
-            r = inkphoto.analyse(self.canvas.img, rect)
+            r = inkphoto.analyse(self.canvas.img, rect, tank)
         except ValueError as e:
             self.msg.setText(str(e))
             return
-        # a new mark of the same colour replaces the old one
+        # a new mark of the same tank replaces the old one; then move on to the next unmarked tank
         self.canvas.readings = [x for x in self.canvas.readings if x.tank != r.tank] + [r]
+        done = {x.tank for x in self.canvas.readings}
+        for i, (name, _) in enumerate(self.order):
+            if name not in done:
+                self.pick.button(i).setChecked(True)
+                break
         self.show_summary()
 
     def clear(self):

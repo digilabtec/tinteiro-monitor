@@ -46,17 +46,34 @@ responde "desconhecido" e o USB devolve 105% fixo. Por isso o nível é **estima
 A estimativa erra conforme o que se imprime (foto gasta muito mais que texto): confira o tanque de vez em quando
 e corrija o nível; a foto torna essa conferência mais rápida e mais repetível.
 
-Leitura pela foto (`core/inkphoto.py`): a cor do tanque sai dos pixels mais saturados (escuro e sem cor = preto),
-o perfil vertical mede escuridão (preto) ou saturação (cores) no meio da janela, o limite entre tinta e vazio é o
-de Otsu, e o nível é onde a tinta termina por pelo menos 10% da altura (uma faixa de reflexo é mais fina). Em
-fotos sintéticas (luz desigual, reflexo, ruído, JPEG, foto torta até 2°, marcação com folga de até 8 px) o erro
-foi de 0,8 ponto em média e 2,9 no máximo, com a cor certa em 20 de 20 tanques. **Ainda não foi medido numa foto
-real.** Pouco contraste entre tinta e vazio aparece como "?" para conferir.
+Leitura pela foto (`core/inkphoto.py`): você escolhe o tanque (a ordem na impressora é BK, Y, M, C, e a seleção
+avança sozinha) e arrasta um retângulo sobre a janela, da marca mais baixa (0%) até a mais alta (100%). **A cor não
+é usada para reconhecer o tanque**: numa L4150 de verdade a tinta amarela, magenta e ciano aparece cinza escura
+pela janela, e a parte vazia, em cima, é clara e com um leve tom. O programa mede dois perfis verticais no meio da
+janela (escuridão e saturação), fica com o que separa melhor tinta e vazio (limite de Otsu) e sobe a partir do
+fundo até a tinta acabar por pelo menos 10% da altura (uma marca de graduação ou um reflexo é mais fino). Se não
+há fronteira visível (janela toda cheia ou toda vazia), a confiança é 0 e a tela mostra "?" em vez de afirmar.
+
+Validação em 3 fotos reais da L4150 (uma de perto, na vertical, e duas da impressora inteira, com os tanques
+pequenos no quadro), tiradas no mesmo minuto, ou seja, com os mesmos níveis reais. Lidos pelo programa:
+
+| Tanque | Foto de perto | Foto larga 1 | Foto larga 2 | Diferença entre as fotos |
+|---|---|---|---|---|
+| BK | 50,8% | 50,4% | 49,6% | 1,2 ponto |
+| Y | 35,4% | 36,7% | 37,1% | 1,7 ponto |
+| M | 29,2% | 31,2% | 33,3% | 4,1 pontos |
+| C | 47,5% | 50,4% | 51,7% | 4,2 pontos |
+
+Isso mede **consistência** entre fotos (média de 2,8 pontos), não exatidão contra o nível verdadeiro, que não
+tenho como medir. A linha lida cai na fronteira visível da tinta nas duas fotos conferidas a olho. Fotos largas
+e escuras dão menos contraste (confiança 0,6 a 0,8); a de perto é melhor. O valor de 0% depende de qual marca
+da janela é a "linha inferior": usei a mais baixa; se for o triângulo ▼ logo acima, os níveis ficam cerca de 6
+pontos menores.
 
 Na tela de Status o tanque preto é desenhado 1,8 vez mais largo, com a mesma altura: a garrafa de preto tem
 127 ml e as coloridas 70 ml (folheto da L4150), e o manual da Epson desenha a janela do preto mais larga.
 
-Testes sem impressora: `cd monitor && QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v`.
+Testes sem impressora (11): `cd monitor && QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v`.
 
 ## Como acessa a impressora
 
@@ -82,7 +99,7 @@ Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
-sudo apt install ./monitor/dist/l4150-monitor_0.3.0-1_all.deb
+sudo apt install ./monitor/dist/l4150-monitor_0.3.1-1_all.deb
 ```
 
 No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o

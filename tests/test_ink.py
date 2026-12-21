@@ -17,11 +17,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from PySide6.QtCore import QRect, QRectF  # noqa: E402
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402  (widgets are needed by test_photo_dialog too)
 
 from l4150_monitor.core import history, ink, inkphoto  # noqa: E402
 
-app = QGuiApplication.instance() or QGuiApplication([])
+app = QApplication.instance() or QApplication([])
 
 
 class InkEstimate(unittest.TestCase):
@@ -65,8 +66,17 @@ INK = {"Preto": QColor(20, 20, 24), "Ciano": QColor(0, 150, 210), "Magenta": QCo
        "Amarelo": QColor(235, 200, 0)}
 
 
-def synthetic_photo(levels, seed):
-    """Front of the tank unit: milky windows, black one wider, uneven light, a reflection, noise, JPEG."""
+EMPTY_TINT = {"Preto": QColor(228, 224, 205), "Amarelo": QColor(222, 222, 205),
+              "Magenta": QColor(226, 205, 212), "Ciano": QColor(205, 212, 226)}
+GREY_INK = QColor(112, 116, 128)
+
+
+def synthetic_photo(levels, seed, style="cor"):
+    """Front of the tank unit: black window wider, uneven light, a reflection, graduation marks, noise, JPEG.
+
+    style "cor": coloured ink on a milky window. style "real": what a real L4150 shows through the
+    windows (see the validation in monitor/README.md): dark grey ink below, a light tinted empty part above.
+    """
     rnd = random.Random(seed)
     img = QImage(900, 700, QImage.Format_RGB32)
     p = QPainter(img)
@@ -74,8 +84,12 @@ def synthetic_photo(levels, seed):
     x, top, h, rects = 180, 150, 380, {}
     for t in ("Preto", "Ciano", "Magenta", "Amarelo"):
         w = 90 if t == "Preto" else 50
-        p.fillRect(QRectF(x, top, w, h), QColor(222, 222, 214))
-        p.fillRect(QRectF(x, top + h * (1 - levels[t] / 100), w, h * levels[t] / 100), INK[t])
+        empty = QColor(222, 222, 214) if style == "cor" else EMPTY_TINT[t]
+        p.fillRect(QRectF(x, top, w, h), empty)
+        p.fillRect(QRectF(x, top + h * (1 - levels[t] / 100), w, h * levels[t] / 100),
+                   INK[t] if style == "cor" else GREY_INK)
+        for k in range(5):  # graduation marks, thinner than 10% of the height
+            p.fillRect(QRectF(x + w * 0.2, top + h * k / 4 - 2, w * 0.6, 4), QColor(255, 255, 255, 90))
         rects[t] = QRect(x, top, w, h)
         x += w + 28
     g = QLinearGradient(0, 0, 900, 700)
@@ -98,16 +112,29 @@ class InkPhoto(unittest.TestCase):
              {"Preto": 95, "Ciano": 10, "Magenta": 100, "Amarelo": 60},
              {"Preto": 5, "Ciano": 33, "Magenta": 77, "Amarelo": 12}]
 
-    def test_reads_level_and_colour(self):
-        for n, levels in enumerate(self.CASES):
-            img, rects = synthetic_photo(levels, n)
-            rnd = random.Random(n)
-            for tank, r in rects.items():
-                j = [rnd.randint(-5, 5) for _ in range(4)]
-                res = inkphoto.analyse(img, r.adjusted(*j))
-                with self.subTest(case=n, tank=tank):
-                    self.assertEqual(res.tank, tank)
-                    self.assertLessEqual(abs(res.level - levels[tank]), 4)
+    def test_reads_level_in_both_styles(self):
+        for style in ("cor", "real"):
+            for n, levels in enumerate(self.CASES):
+                img, rects = synthetic_photo(levels, n, style)
+                rnd = random.Random(n)
+                for tank, r in rects.items():
+                    j = [rnd.randint(-5, 5) for _ in range(4)]
+                    res = inkphoto.analyse(img, r.adjusted(*j), tank)
+                    with self.subTest(style=style, case=n, tank=tank):
+                        self.assertEqual(res.tank, tank)
+                        self.assertLessEqual(abs(res.level - levels[tank]), 4)
+
+    def test_real_style_does_not_depend_on_colour(self):
+        """On a real L4150 the yellow, magenta and cyan inks look grey: the tank is chosen, not guessed."""
+        levels = {"Preto": 50, "Amarelo": 35, "Magenta": 30, "Ciano": 48}
+        img, rects = synthetic_photo(levels, 3, "real")
+        for tank, r in rects.items():
+            self.assertLessEqual(abs(inkphoto.analyse(img, r, tank).level - levels[tank]), 4)
+
+    def test_flat_window_is_not_reported_with_confidence(self):
+        img, rects = synthetic_photo({"Preto": 100, "Amarelo": 0, "Magenta": 100, "Ciano": 0}, 5, "real")
+        for tank, r in rects.items():
+            self.assertEqual(inkphoto.analyse(img, r, tank).confidence, 0.0)
 
     def test_tiny_mark_is_refused(self):
         img, _ = synthetic_photo(self.CASES[0], 9)
