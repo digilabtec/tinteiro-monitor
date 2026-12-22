@@ -5,7 +5,7 @@ from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QIcon
 from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QSystemTrayIcon, QTabWidget
 
-from .. import APP_ID, APP_NAME, PROJECT_URL, __version__
+from .. import APP_NAME, APP_RDNS, PROJECT_URL, __version__
 from ..core import device as devmod
 from ..core import history, netstatus
 from .base import AppContext, info_box, run_async
@@ -23,11 +23,11 @@ from .tabs import (
     WasteTab,
 )
 
-ICON = Path(__file__).resolve().parent.parent / "data" / f"{APP_ID}.svg"
+ICON = Path(__file__).resolve().parent.parent / "data" / f"{APP_RDNS}.svg"
 
 
 def app_icon() -> QIcon:
-    icon = QIcon.fromTheme(APP_ID)
+    icon = QIcon.fromTheme(APP_RDNS)
     if icon.isNull():
         icon = QIcon(str(ICON))
         icon.addFile(str(ICON.with_suffix(".png")))  # when the Qt SVG plugin is missing

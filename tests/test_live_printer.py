@@ -26,8 +26,8 @@ class LivePrinter(unittest.TestCase):
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
 
-        from l4150_monitor.ui.base import AppContext
-        from l4150_monitor.ui.main_window import MainWindow
+        from tinteiro_monitor.ui.base import AppContext
+        from tinteiro_monitor.ui.main_window import MainWindow
         cls.app = QApplication.instance() or QApplication([])
         cls.ctx = AppContext()
         cls.win = MainWindow(cls.ctx, start_hidden=True)
@@ -80,8 +80,8 @@ class LivePrinter(unittest.TestCase):
         self.assertIn(self.ctx.printer_name, rows.get("Impressora", ""))
 
     def test_buttons_follow_the_printer_capabilities(self):
-        from l4150_monitor.core import device
-        from l4150_monitor.ui.tabs import Tab
+        from tinteiro_monitor.core import device
+        from tinteiro_monitor.ui.tabs import Tab
         caps = device.capabilities(self.ctx.device, device.gutenprint_model(self.ctx.device))
         for tab in self.win.findChildren(Tab):
             for widget, feature, _tip in tab.needs:
@@ -89,7 +89,7 @@ class LivePrinter(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("LIVE_WASTE") == "1", "LIVE_WASTE=1 not set")
     def test_waste_counters_read(self):
-        from l4150_monitor.core import waste
+        from tinteiro_monitor.core import waste
         py = waste.find_python(os.environ.get("REINKPY_PYTHON") or self.ctx.settings.reinkpy_python)
         self.assertTrue(py, "reinkpy add-on not installed")
         d = waste.read(py, self.ctx.usb_queue, self.ctx.host, self.ctx.device)

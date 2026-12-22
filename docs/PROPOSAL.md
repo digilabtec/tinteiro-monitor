@@ -1,4 +1,4 @@
-# Proposal: a generic maintenance and monitoring app for Epson inkjet printers on Linux
+# Proposal: Tinteiro Monitor, maintenance and monitoring for inkjet printers on Linux
 
 Status: proposal, 2026-12-22. Phase 1 of the roadmap is done (section 7). Written for the OpenPrinting maintainers and for distribution packagers, to
 explain what the project is, why it exists, what it covers today and what still has to change before it
@@ -123,7 +123,7 @@ There is no single place to "merge" an application into Linux distributions. The
 
 | Phase | Deliverable | Done when |
 |---|---|---|
-| 0 | neutral name; base package versus add-ons | decision recorded |
+| 0 | ~~neutral name; base package versus add-ons~~ done 2026-12-22: **Tinteiro Monitor**, `io.github.digilabtec.TinteiroMonitor`; the waste counter tools become a separate optional add-on | decision recorded |
 | 1 | ~~dynamic identity: device module and capability profile; reported ink levels~~ done 2026-12-22 | no model name in the code (unit test); read-only live checks pass on the L4150 over USB and Wi-Fi |
 | 2 | ~~generic transport~~ done 2026-12-22 without new dependencies: USB device node from sysfs, ink and status from SNMP `@BDC ST2`, USB status through `escputil`. `epson-usb` (MIT) is postponed: version 0.1.2, not packaged by any major distribution yet, and it detaches the kernel printer driver while it works | no fixed device path (unit test) |
 | 3 | ~~capability-driven UI, HTTPS with pinning~~ done 2026-12-22; polkit (cups-pk-helper) for queue creation still open | buttons disabled with the reason; Web Config read over HTTPS with a pinned certificate on the tested printer |
@@ -147,5 +147,5 @@ first report.
 | Gutenprint ESC/P2 models | `escputil -M \| wc -l` → 595 |
 | ESC/P-R PPDs | `lpinfo -m \| grep -ic escpr` → 804 |
 | reinkpy models | parsed from `reinkpy/epson.toml`: 1,588 names, 1,125 with reset values |
-| Model strings in the code | before phase 1: `grep -rli 'l4150\|et-2700\|epson' monitor/src` → 19 files; after: `tests/test_device.py` (`NoModelNamesInCode`), only `__init__.py` keeps the old application name until the rename |
+| Model strings in the code | before phase 1: `grep -rli 'l4150\|et-2700\|epson' monitor/src` → 19 files; after: `tests/test_device.py` (`NoModelNamesInCode`), only `__init__.py` keeps the former name, to migrate its data folders |
 | Tests | `python3 -m unittest discover -s tests` → 29 pass; `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest discover -s tests -p test_live_printer.py` → 6 pass on the L4150 |

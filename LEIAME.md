@@ -1,9 +1,13 @@
-# Monitor L4150
+# Tinteiro Monitor (guia do usuário)
 
-Programa gráfico (PySide6) de manutenção e monitoramento da **Epson L4150**, que tem o mesmo
-hardware da **Epson ET-2700**. Reúne no Linux o que o monitor de status e a aba de manutenção
-do driver oferecem no Windows, e acrescenta o contador das almofadas, a análise de qualidade
-por scan e o histórico.
+Programa gráfico (PySide6) de manutenção e monitoramento de **impressoras jato de tinta** no Linux.
+Ele lê o modelo que a própria impressora informa e oferece só o que ela consegue fazer. Reúne o que
+o monitor de status e a aba de manutenção do driver oferecem no Windows, e acrescenta a análise de
+qualidade por scan e o histórico. O contador das almofadas é um complemento opcional.
+
+Testado até agora numa Epson L4150 (impressora de tanque sem sensor de nível), pelo USB e pelo
+Wi-Fi; os exemplos abaixo vêm dela. O guia em inglês e a proposta do projeto estão em `README.md`
+e `docs/PROPOSAL.md`.
 
 ## O que faz
 
@@ -24,16 +28,17 @@ Com a janela fechada, o programa continua na bandeja e avisa quando a impressora
 
 ## Nível de tinta estimado
 
-A L4150 não tem sensor de nível: a página de status da impressora desenha os tanques sem nível, o SNMP
-responde "desconhecido" e o USB devolve 105% fixo. Por isso o nível é **estimado**:
+Impressoras com chip ou sensor informam o nível, e o programa mostra esse valor. Impressoras de tanque
+sem sensor, como a L4150, respondem "desconhecido" (o USB devolve 105% fixo). Nesse caso o nível é
+**estimado**:
 
 1. Em **Status → Informar níveis / recarga**, você informa o nível de cada tanque (0% a 100%), olhando a
    janela frontal, ou usa **Ler de uma foto dos tanques**: abra uma foto de frente e arraste um retângulo sobre
    cada janela, da linha inferior (0%) até a superior (100%). O programa reconhece a cor de cada tanque, mostra a
    linha da tinta que encontrou e preenche os valores, que ainda podem ser ajustados. Na recarga, marque
    **Recarga** (o nível vai para 100%).
-2. O programa desconta o rendimento da Epson para a L4150 (folheto L4150/L4160, ISO 24711/24712):
-   **7.500 páginas por tanque de preto** e **6.000 páginas coloridas por tanque de cor**. Páginas P&B gastam
+2. O programa desconta o rendimento do modelo, de `data/models.toml` (na L4150, folheto L4150/L4160,
+   ISO 24711/24712: **7.500 páginas por tanque de preto** e **6.000 páginas coloridas por tanque de cor**). Páginas P&B gastam
    preto; páginas coloridas gastam ciano, magenta, amarelo e também preto. Os contadores de páginas P&B e
    coloridas vêm do Web Config.
 3. Cada limpeza de cabeça feita pelo programa desconta **1% de cada tanque** (a Epson não publica o valor;
@@ -96,7 +101,7 @@ Testes sem impressora (11): `cd monitor && QT_QPA_PLATFORM=offscreen python3 -m 
 **Arch / CachyOS / Manjaro**
 
 ```bash
-cd monitor/packaging/arch && makepkg -si
+cd packaging/arch && makepkg -si
 ```
 
 Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e `epsonscan2`.
@@ -104,24 +109,24 @@ Para o driver e o scanner, instale também do AUR `epson-inkjet-printer-escpr` e
 **Debian 13+, Ubuntu 24.04+**
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src debian:trixie monitor/packaging/debian/build-deb.sh   # ou rode direto num Debian
-sudo apt install ./monitor/dist/l4150-monitor_0.3.2-1_all.deb
+docker run --rm -v "$PWD":/src -w /src debian:trixie packaging/debian/build-deb.sh   # ou rode direto num Debian
+sudo apt install ./dist/tinteiro-monitor_*_all.deb
 ```
 
 No Ubuntu 24.04 o PySide6 não está nos repositórios: na primeira execução o lançador instala o
-`PySide6-Essentials` do PyPI em `~/.local/share/l4150-monitor/qt` (cerca de 100 MB). O driver é o
+`PySide6-Essentials` do PyPI em `~/.local/share/tinteiro-monitor/qt` (cerca de 100 MB). O driver é o
 pacote `printer-driver-escpr`; o `epsonscan2` vem do site da Epson.
 
 **Sem instalar (desenvolvimento)**
 
 ```bash
-cd monitor/src && python3 -m l4150_monitor
+cd src && python3 -m tinteiro_monitor
 ```
 
 ## reinkpy (contador da almofada)
 
 A [reinkpy](https://codeberg.org/atufi/reinkpy) é AGPL-3.0-or-later e não vem com o programa.
-Na aba Almofadas, **Instalar reinkpy** cria `~/.local/share/l4150-monitor/venv` e instala a
+Na aba Almofadas, **Instalar reinkpy** cria `~/.local/share/tinteiro-monitor/venv` e instala a
 biblioteca do Codeberg (precisa de `git` e internet). O programa a executa num processo
 separado (`core/waste_helper.py`), sem importá-la.
 
@@ -146,8 +151,10 @@ que uma L4150 travou (10921 e 13328), ajustáveis em Configurações.
 
 ## Dados do programa
 
-- Configurações: `~/.config/l4150-monitor/settings.json`
-- Histórico, backups da EEPROM e scans: `~/.local/share/l4150-monitor/`
+- Configurações: `~/.config/tinteiro-monitor/settings.json`
+- Histórico, backups da EEPROM, scans e certificados HTTPS fixados: `~/.local/share/tinteiro-monitor/`
+- Na primeira execução, os dados do nome antigo (`l4150-monitor`) são copiados para cá; as pastas antigas
+  ficam como estavam.
 
 ## Licença
 

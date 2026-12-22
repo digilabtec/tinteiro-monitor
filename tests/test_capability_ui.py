@@ -4,10 +4,10 @@ import unittest
 import isolation  # noqa: F401  (first: temporary data folders)
 from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
-from l4150_monitor.core import device  # noqa: E402
-from l4150_monitor.ui.base import AppContext  # noqa: E402
-from l4150_monitor.ui.main_window import MainWindow  # noqa: E402
-from l4150_monitor.ui.tabs import Tab  # noqa: E402
+from tinteiro_monitor.core import device  # noqa: E402
+from tinteiro_monitor.ui.base import AppContext  # noqa: E402
+from tinteiro_monitor.ui.main_window import MainWindow  # noqa: E402
+from tinteiro_monitor.ui.tabs import Tab  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 

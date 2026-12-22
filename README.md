@@ -1,7 +1,10 @@
-# Inkjet printer maintenance and monitoring for Linux (working name)
+# Tinteiro Monitor
 
-> Pre-alpha. The final name is not chosen yet; the code still uses the original
-> application ID until the rename (roadmap phase 0).
+Maintenance and ink levels for inkjet printers on Linux.
+
+> Pre-alpha. *Tinteiro* is Portuguese for "inkwell". Questions about where this project
+> fits are open at
+> [OpenPrinting/libcupsfilters discussion #553](https://github.com/OpenPrinting/libcupsfilters/discussions/553).
 
 A Qt desktop app for the maintenance side of inkjet printers on Linux: status and alerts,
 ink levels, nozzle check, head cleaning with guidance, head alignment, CUPS queues and jobs,
@@ -19,7 +22,7 @@ Device ID over USB, SNMP or mDNS) and decides from that what it can do:
 | ink levels as "unknown" (ink tank printers without sensor) | estimates them from pages, page coverage, cleanings, a photo of the tanks and the user's corrections |
 
 The few values a printer cannot report (ink yield, waste counter limits, Gutenprint model
-for the alignment) are in [`src/l4150_monitor/data/models.toml`](src/l4150_monitor/data/models.toml),
+for the alignment) are in [`src/tinteiro_monitor/data/models.toml`](src/tinteiro_monitor/data/models.toml),
 keyed by the reported model, each with its source. A printer that is not listed still works;
 those values are then shown as unknown.
 
@@ -39,7 +42,7 @@ Purpose, comparison with existing tools, coverage and roadmap:
 ## Run
 
 ```
-cd src && python3 -m l4150_monitor            # needs PySide6, CUPS client tools, avahi-utils
+cd src && python3 -m tinteiro_monitor          # needs PySide6, CUPS client tools, avahi-utils
 python3 -m unittest discover -s tests -v       # unit tests, no printer needed
 LIVE_PRINTER=1 python3 -m unittest discover -s tests -p test_live_printer.py -v   # read-only, real printer
 ```
@@ -48,6 +51,13 @@ Optional: `escputil` (Gutenprint) for nozzle check, cleaning and alignment; `gho
 page coverage; SANE for the quality check. The waste counter tools use
 [reinkpy](https://codeberg.org/atufi/reinkpy) (AGPL-3.0), installed separately as an add-on and
 run in a separate process.
+
+## Install
+
+Packages are built from each release: `packaging/arch/PKGBUILD` (Arch) and
+`packaging/debian/build-deb.sh` (a quick `.deb` for testers on Debian 13+ and Ubuntu 24.04+).
+Flathub and Debian packages are planned. Data of the former name (`l4150-monitor`) is copied
+on first start and left in place.
 
 ## Origin and license
 

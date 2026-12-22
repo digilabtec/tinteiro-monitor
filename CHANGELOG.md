@@ -6,7 +6,15 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+Version 0.4.0 in preparation.
+
+### Changed
+- New name: **Tinteiro Monitor** (command `tinteiro-monitor`, application ID
+  `io.github.digilabtec.TinteiroMonitor`). Settings, history, EEPROM backups and scans of
+  the former `l4150-monitor` are copied on first start; the old folders stay untouched.
+
 ### Added
+- AppStream metadata, a man page, and the packages install both.
 - The printer's identity is read from the printer (IEEE 1284 Device ID over USB or SNMP,
   mDNS record); the name shown is the reported one.
 - Ink levels measured by the printer (chip or sensor) are shown as reported, from the
@@ -32,7 +40,7 @@ All notable changes are listed here. The format follows
 - Tests always run with temporary data folders (`tests/isolation.py`).
 
 ### Removed
-- Model names from the code (only the old application name remains until the rename).
+- Model names from the code.
 
 ## [0.3.2] - 2026-12-21
 

@@ -6,4 +6,4 @@ packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/epson-l4150-toolkit/
 packaging/arch/*.pkg.tar.*
-.ruff_cache/
+**/.ruff_cache/

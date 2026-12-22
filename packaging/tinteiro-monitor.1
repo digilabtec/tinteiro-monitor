@@ -1,0 +1,52 @@
+.TH TINTEIRO-MONITOR 1 "2026-12-22" "Tinteiro Monitor 0.4.0" "User Commands"
+.SH NAME
+tinteiro-monitor \- maintenance and ink levels for inkjet printers
+.SH SYNOPSIS
+.B tinteiro-monitor
+.RB [ \-\-tray ]
+.RB [ \-\-selftest ]
+.RB [ \-\-version ]
+.SH DESCRIPTION
+.B tinteiro-monitor
+is a desktop application for the maintenance side of inkjet printers: status and alerts,
+ink levels, nozzle check, guided head cleaning, head alignment, CUPS queues and jobs,
+Wi-Fi setup and test pages.
+.PP
+The printer model is read from the printer (IEEE 1284 Device ID over USB or SNMP, mDNS),
+and only what the printer can do is offered. Ink levels measured by the printer are shown
+as reported; when the printer reports them as unknown, they are estimated.
+.PP
+Nothing that prints, cleans or writes to the printer runs unless the user asks for it.
+.SH OPTIONS
+.TP
+.B \-\-tray
+Start minimised to the system tray.
+.TP
+.B \-\-selftest
+Build every window without talking to the printer, then exit. Returns 0 on success.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH FILES
+.TP
+.I ~/.config/tinteiro-monitor/settings.json
+Settings.
+.TP
+.I ~/.local/share/tinteiro-monitor/
+History, EEPROM backups, scans and the pinned certificates of the printers' web interfaces.
+.PP
+The folders of the project's former name
+.RI ( l4150-monitor )
+are copied once on first start and left untouched.
+.SH ENVIRONMENT
+.TP
+.BR XDG_CONFIG_HOME ", " XDG_DATA_HOME ", " XDG_CACHE_HOME
+Override the folders above.
+.SH SEE ALSO
+.BR escputil (1),
+.BR lpstat (1),
+.BR lpadmin (8)
+.SH BUGS
+https://github.com/digilabtec/tinteiro-monitor/issues
+.SH AUTHOR
+Andre A. Prado

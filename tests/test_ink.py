@@ -16,7 +16,7 @@ from PySide6.QtCore import QRect, QRectF  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402  (widgets are needed by test_photo_dialog too)
 
-from l4150_monitor.core import coverage, history, ink, inkphoto  # noqa: E402
+from tinteiro_monitor.core import coverage, history, ink, inkphoto  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 
