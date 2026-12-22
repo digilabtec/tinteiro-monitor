@@ -15,6 +15,7 @@ Version 0.4.0 in preparation.
 
 ### Added
 - AppStream metadata, a man page, and the packages install both.
+- `.mailmap`, so that `git log` and `git shortlog` show one name for the author.
 - The printer's identity is read from the printer (IEEE 1284 Device ID over USB or SNMP,
   mDNS record); the name shown is the reported one.
 - Ink levels measured by the printer (chip or sensor) are shown as reported, from the
