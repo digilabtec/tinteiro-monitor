@@ -13,7 +13,7 @@ from pathlib import Path
 
 import isolation  # noqa: F401,E402  (first: temporary data folders)
 
-from l4150_monitor.core import webconfig  # noqa: E402
+from tinteiro_monitor.core import webconfig  # noqa: E402
 
 
 class _Page(http.server.BaseHTTPRequestHandler):

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.digilabtec.TinteiroMonitor</id>
+  <name>Tinteiro Monitor</name>
+  <summary>Maintenance and ink levels for inkjet printers</summary>
+  <summary xml:lang="pt_BR">Manutenção e nível de tinta de impressoras jato de tinta</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.digilabtec">
+    <name>Andre A. Prado</name>
+  </developer>
+  <description>
+    <p>
+      Tinteiro Monitor takes care of the maintenance side of inkjet printers: status and alerts,
+      ink levels, nozzle check, guided head cleaning, head alignment, print queues and jobs,
+      Wi-Fi setup and test pages.
+    </p>
+    <p>
+      No model is hard-coded. The app reads what the printer reports about itself and offers only
+      what that printer can do. Ink levels from a chip or sensor are shown as reported; for ink tank
+      printers without a sensor the level is estimated from the pages printed, page coverage and
+      cleanings, and corrected when you enter what you see in the tanks.
+    </p>
+    <p>
+      Everything that prints, cleans or writes to the printer runs only when you ask, and cleanings
+      come with a limit, because each one sends ink to the waste pads.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.digilabtec.TinteiroMonitor.desktop</launchable>
+  <url type="homepage">https://github.com/digilabtec/tinteiro-monitor</url>
+  <url type="bugtracker">https://github.com/digilabtec/tinteiro-monitor/issues</url>
+  <url type="vcs-browser">https://github.com/digilabtec/tinteiro-monitor</url>
+  <url type="contribute">https://github.com/digilabtec/tinteiro-monitor/blob/main/CONTRIBUTING.md</url>
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+  </categories>
+  <keywords>
+    <keyword>printer</keyword>
+    <keyword>inkjet</keyword>
+    <keyword>ink</keyword>
+    <keyword>nozzle</keyword>
+    <keyword>maintenance</keyword>
+  </keywords>
+  <provides>
+    <binary>tinteiro-monitor</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.4.0" type="development" date="2026-12-22">
+      <description>
+        <p>First release under the name Tinteiro Monitor: the printer's identity and ink levels are
+        read from the printer, nothing that it cannot do is offered, and the printer's web interface
+        is used over HTTPS with a pinned certificate.</p>
+      </description>
+    </release>
+  </releases>
+</component>

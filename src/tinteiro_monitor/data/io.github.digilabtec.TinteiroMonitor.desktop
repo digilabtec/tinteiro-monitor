@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Tinteiro Monitor
+GenericName=Printer maintenance
+GenericName[pt_BR]=Manutenção da impressora
+Comment=Status, ink levels, nozzle check, head cleaning and alignment for inkjet printers
+Comment[pt_BR]=Status, nível de tinta, teste de bicos, limpeza e alinhamento de impressoras jato de tinta
+Exec=tinteiro-monitor
+Icon=io.github.digilabtec.TinteiroMonitor
+Terminal=false
+Categories=Settings;HardwareSettings;Printing;Qt;
+Keywords=printer;inkjet;ink;nozzle;cleaning;maintenance;impressora;tinta;bicos;limpeza;
+Keywords[pt_BR]=impressora;jato de tinta;tinta;bicos;limpeza;manutenção;printer;
+StartupWMClass=tinteiro-monitor

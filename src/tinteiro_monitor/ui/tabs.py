@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_ID, APP_NAME, __version__
+from .. import APP_ID, APP_NAME, APP_RDNS, __version__
 from ..core import cupsq, history, infopage, ink, scanqa, supplies, usb, waste, webconfig
 from ..core import device as devmod
 from ..core.config import AUTOSTART_FILE, BACKUP_DIR, SCAN_DIR
@@ -966,7 +966,7 @@ def set_autostart(on: bool):
     if on:
         AUTOSTART_FILE.parent.mkdir(parents=True, exist_ok=True)
         AUTOSTART_FILE.write_text(f"[Desktop Entry]\nType=Application\nName={APP_NAME}\n"
-                                  f"Exec={APP_ID} --tray\nIcon={APP_ID}\nX-GNOME-Autostart-enabled=true\n")
+                                  f"Exec={APP_ID} --tray\nIcon={APP_RDNS}\nX-GNOME-Autostart-enabled=true\n")
     else:
         AUTOSTART_FILE.unlink(missing_ok=True)
 

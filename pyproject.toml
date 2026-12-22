@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "l4150-monitor"
-version = "0.3.2"
-description = "Maintenance and monitoring of inkjet printers on Linux"
+name = "tinteiro-monitor"
+dynamic = ["version"]
+description = "Tinteiro Monitor: maintenance and monitoring of inkjet printers on Linux"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 classifiers = [
@@ -25,16 +25,22 @@ dependencies = ["PySide6>=6.4"]
 scan = ["numpy", "pillow"]
 
 [project.scripts]
-l4150-monitor = "l4150_monitor.__main__:main"
+tinteiro-monitor = "tinteiro_monitor.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.dynamic]
+version = { attr = "tinteiro_monitor.__version__" }
+
 [tool.setuptools.package-data]
-l4150_monitor = ["data/*"]
+tinteiro_monitor = ["data/*"]
 
 [project.urls]
-Source = "https://github.com/digilabtec/epson-l4150-toolkit"
+Homepage = "https://github.com/digilabtec/tinteiro-monitor"
+Source = "https://github.com/digilabtec/tinteiro-monitor"
+Issues = "https://github.com/digilabtec/tinteiro-monitor/issues"
+Changelog = "https://github.com/digilabtec/tinteiro-monitor/blob/main/CHANGELOG.md"
 
 [tool.ruff]
 line-length = 120

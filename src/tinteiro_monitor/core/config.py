@@ -1,10 +1,11 @@
 """Paths and user settings (XDG directories)."""
 import json
 import os
+import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .. import APP_ID
+from .. import APP_ID, LEGACY_APP_ID
 
 
 def _xdg(var: str, default: str) -> Path:
@@ -13,6 +14,8 @@ def _xdg(var: str, default: str) -> Path:
 
 CONFIG_DIR = _xdg("XDG_CONFIG_HOME", ".config") / APP_ID
 DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / APP_ID
+LEGACY_CONFIG_DIR = CONFIG_DIR.parent / LEGACY_APP_ID
+LEGACY_DATA_DIR = DATA_DIR.parent / LEGACY_APP_ID
 CACHE_DIR = _xdg("XDG_CACHE_HOME", ".cache") / APP_ID
 BACKUP_DIR = DATA_DIR / "backups"
 SCAN_DIR = DATA_DIR / "scans"
@@ -58,6 +61,20 @@ class Settings:
         tmp.replace(SETTINGS_FILE)
 
 
-def ensure_dirs() -> None:
+def migrate_legacy() -> list[str]:
+    """Copies settings, history, EEPROM backups and scans from the folders of the project's old
+    name, once, if the new folders do not exist yet. The old folders are left untouched; Python
+    environments (venv, qt) are not copied because they hold absolute paths."""
+    copied = []
+    for old, new in ((LEGACY_CONFIG_DIR, CONFIG_DIR), (LEGACY_DATA_DIR, DATA_DIR)):
+        if old.is_dir() and not new.exists():
+            shutil.copytree(old, new, ignore=shutil.ignore_patterns("venv", "qt", "*.lock"))
+            copied.append(str(new))
+    return copied
+
+
+def ensure_dirs(migrate: bool = True) -> None:
+    if migrate:
+        migrate_legacy()
     for d in (CONFIG_DIR, DATA_DIR, CACHE_DIR, BACKUP_DIR, SCAN_DIR):
         d.mkdir(parents=True, exist_ok=True)

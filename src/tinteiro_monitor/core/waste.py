@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 
-from .config import BACKUP_DIR, VENV_DIR
+from .config import BACKUP_DIR, LEGACY_DATA_DIR, VENV_DIR
 from .proc import run
 from .usb import usb_guard
 
@@ -14,8 +14,10 @@ REINKPY_SPEC = "reinkpy[usb,net]@git+https://codeberg.org/atufi/reinkpy"
 def candidates(configured: str = "") -> list[Path]:
     paths = [Path(configured)] if configured else []
     paths.append(VENV_DIR / "bin" / "python")
-    # development checkout: the project's own .venv next to monitor/
-    paths.append(Path(__file__).resolve().parents[4] / ".venv" / "bin" / "python")
+    # add-on installed under the project's old name (not copied by the migration)
+    paths.append(LEGACY_DATA_DIR / "venv" / "bin" / "python")
+    # development checkout: a .venv at the root of the source tree
+    paths.append(Path(__file__).resolve().parents[3] / ".venv" / "bin" / "python")
     return paths
 
 

@@ -12,8 +12,8 @@ from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from l4150_monitor.core import ink  # noqa: E402
-from l4150_monitor.ui import dialogs  # noqa: E402
+from tinteiro_monitor.core import ink  # noqa: E402
+from tinteiro_monitor.ui import dialogs  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 ORDER = ["Preto", "Amarelo", "Magenta", "Ciano"]   # the order printed on the printer: BK, Y, M, C

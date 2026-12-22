@@ -1,9 +1,9 @@
-"""Entry point: <APP_ID> [--tray] [--selftest] [--version]."""
+"""Entry point: tinteiro-monitor [--tray] [--selftest] [--version]."""
 import argparse
 import os
 import sys
 
-from . import APP_ID, APP_NAME, __version__
+from . import APP_ID, APP_NAME, APP_RDNS, __version__
 
 
 def main(argv=None):
@@ -28,9 +28,9 @@ def main(argv=None):
         app.installTranslator(qt_tr)
     app.setApplicationName(APP_ID)
     app.setApplicationDisplayName(APP_NAME)
-    app.setDesktopFileName(APP_ID)
+    app.setDesktopFileName(APP_RDNS)
     app.setQuitOnLastWindowClosed(False)
-    ensure_dirs()
+    ensure_dirs(migrate=not args.selftest)   # the self-test leaves the user's data alone
 
     if args.selftest:
         from .ui import dialogs

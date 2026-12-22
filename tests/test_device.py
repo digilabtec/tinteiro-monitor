@@ -15,7 +15,7 @@ import isolation  # noqa: E402  (first: temporary data folders)
 
 SRC = isolation.SRC
 
-from l4150_monitor.core import (  # noqa: E402
+from tinteiro_monitor.core import (  # noqa: E402
     device,
     supplies,
     waste_helper,  # noqa: E402
@@ -146,11 +146,11 @@ class Capabilities(unittest.TestCase):
 
 class NoModelNamesInCode(unittest.TestCase):
     def test_models_live_only_in_the_data_file(self):
-        models = tomllib.loads((SRC / "l4150_monitor" / "data" / "models.toml").read_text())["model"]
+        models = tomllib.loads((SRC / "tinteiro_monitor" / "data" / "models.toml").read_text())["model"]
         names = {re.sub(r"\s+series$", "", m, flags=re.I) for e in models for m in e["mdl"]}
-        allowed = {SRC / "l4150_monitor" / "__init__.py"}     # APP_ID/APP_NAME until the rename
+        allowed = {SRC / "tinteiro_monitor" / "__init__.py"}     # APP_ID/APP_NAME until the rename
         hits = []
-        for py in (SRC / "l4150_monitor").rglob("*.py"):
+        for py in (SRC / "tinteiro_monitor").rglob("*.py"):
             if py in allowed:
                 continue
             text = py.read_text()

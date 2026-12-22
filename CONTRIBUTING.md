@@ -7,7 +7,7 @@ that has not been tested yet (see "Printer reports" below).
 
 - **No model names in the code.** Everything the printer can report is read from it
   (`core/device.py`, `core/supplies.py`). Values it cannot report go to
-  `src/l4150_monitor/data/models.toml`, each with its source. `tests/test_device.py` fails
+  `src/tinteiro_monitor/data/models.toml`, each with its source. `tests/test_device.py` fails
   if a model name from that file appears in a `.py` file.
 - **Nothing that prints, cleans or writes to the printer runs without the user asking**, and
   every USB operation goes through `usb.usb_guard()` (empty CUPS queue, not printing, one
