@@ -6,6 +6,7 @@ from PySide6.QtGui import QAction, QDesktopServices, QIcon
 from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QSystemTrayIcon, QTabWidget
 
 from .. import APP_ID, APP_NAME, PROJECT_URL, __version__
+from ..core import device as devmod
 from ..core import history, netstatus
 from .base import AppContext, info_box, run_async
 from .tabs import (
@@ -18,6 +19,7 @@ from .tabs import (
     QueueTab,
     SettingsTab,
     StatusTab,
+    Tab,
     WasteTab,
 )
 
@@ -118,6 +120,9 @@ class MainWindow(QMainWindow):
             self.conn.setText(f"{self.ctx.printer_name}: {where}")
             self.setWindowTitle(f"{APP_NAME} — {self.ctx.printer_name}" if dev else APP_NAME)
             self.status_tab.apply_device(dev)
+            caps = devmod.capabilities(dev, devmod.gutenprint_model(dev))
+            for tab in self.findChildren(Tab):
+                tab.apply_capabilities(caps)
             self.statusBar().clearMessage()
             self.refresh_all()
         run_async(self.ctx.resolve_host, on_done=done, on_error=lambda m: done(""))

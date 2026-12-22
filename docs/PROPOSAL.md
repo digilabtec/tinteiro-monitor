@@ -97,10 +97,11 @@ Blocking:
 
 Needed for review:
 
-5. Capability-driven UI; Web Config features fail gracefully on unknown firmware.
-6. Security: the Web Config answers on HTTPS (checked, self-signed certificate); Wi-Fi credentials must go
-   over HTTPS with the certificate pinned on first use, not over HTTP as today. Queue creation through
-   polkit (cups-pk-helper) instead of calling `pkexec lpadmin`.
+5. ~~Capability-driven UI~~ done: what the printer cannot do is disabled, with the reason. Still open: Web
+   Config pages of other firmware generations.
+6. Security: ~~Wi-Fi credentials over HTTP~~ done: the Web Config is used over HTTPS with the certificate
+   pinned on first use, and secrets are never sent over HTTP. Still open: queue creation through polkit
+   (cups-pk-helper) instead of calling `pkexec lpadmin`.
 7. CI (unit tests, ruff, `desktop-file-validate`, `appstreamcli validate`), an AppStream `metainfo.xml`,
    a man page and a changelog.
 8. Small, reviewable changes. Parts of the code were written with an AI coding assistant; this is
@@ -124,8 +125,8 @@ There is no single place to "merge" an application into Linux distributions. The
 |---|---|---|
 | 0 | neutral name; base package versus add-ons | decision recorded |
 | 1 | ~~dynamic identity: device module and capability profile; reported ink levels~~ done 2026-12-22 | no model name in the code (unit test); read-only live checks pass on the L4150 over USB and Wi-Fi |
-| 2 | generic transport (`epson-usb`, SNMP `@BDC ST2`); reset as add-on | status and ink read without a fixed device path |
-| 3 | capability-driven UI, HTTPS with pinning, polkit | unsupported tabs hidden; Wi-Fi set up over HTTPS |
+| 2 | ~~generic transport~~ done 2026-12-22 without new dependencies: USB device node from sysfs, ink and status from SNMP `@BDC ST2`, USB status through `escputil`. `epson-usb` (MIT) is postponed: version 0.1.2, not packaged by any major distribution yet, and it detaches the kernel printer driver while it works | no fixed device path (unit test) |
+| 3 | ~~capability-driven UI, HTTPS with pinning~~ done 2026-12-22; polkit (cups-pk-helper) for queue creation still open | buttons disabled with the reason; Web Config read over HTTPS with a pinned certificate on the tested printer |
 | 4 | internationalisation | English and Brazilian Portuguese |
 | 5 | packaging: AppStream, CI, Flatpak manifest, Debian packaging | validators green in CI |
 | 6 | hardware matrix with volunteers (2 or 3 other models) | report per model |
@@ -147,4 +148,4 @@ first report.
 | ESC/P-R PPDs | `lpinfo -m \| grep -ic escpr` → 804 |
 | reinkpy models | parsed from `reinkpy/epson.toml`: 1,588 names, 1,125 with reset values |
 | Model strings in the code | before phase 1: `grep -rli 'l4150\|et-2700\|epson' monitor/src` → 19 files; after: `tests/test_device.py` (`NoModelNamesInCode`), only `__init__.py` keeps the old application name until the rename |
-| Tests | `python3 -m unittest discover -s tests` → 29 pass; `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest tests.test_live_printer` → 6 pass on the L4150 |
+| Tests | `python3 -m unittest discover -s tests` → 29 pass; `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest discover -s tests -p test_live_printer.py` → 6 pass on the L4150 |

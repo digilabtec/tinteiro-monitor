@@ -4,7 +4,6 @@ Run from the project root: python3 -m unittest discover -s tests -v
 """
 import json
 import re
-import sys
 import tempfile
 import tomllib
 import unittest
@@ -12,9 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "src"
-sys.path.insert(0, str(SRC))
+import isolation  # noqa: E402  (first: temporary data folders)
+
+SRC = isolation.SRC
 
 from l4150_monitor.core import (  # noqa: E402
     device,
@@ -119,6 +118,30 @@ class WasteLayout(unittest.TestCase):
                {"addr": [0x32, 0x33], "desc": "Waste counter"}, {"addr": [0x10], "desc": "Other"}]
         pairs, other = waste_helper.layout(self.spec(mem), None)
         self.assertEqual((pairs, other), ({"a": (0x30, 0x31), "b": (0x32, 0x33)}, (0x2F,)))
+
+
+class Capabilities(unittest.TestCase):
+    def test_full_printer_on_usb(self):
+        dev = device.Device.from_device_id(TANK_ID, usb_node="/dev/usb/lp0")
+        self.assertEqual(device.capabilities(dev, "escp2-x"), {"maintenance": "", "usb_status": "", "alignment": ""})
+
+    def test_network_only_and_no_gutenprint_model(self):
+        dev = device.Device.from_device_id(TANK_ID, host="10.0.0.9")
+        caps = device.capabilities(dev, "")
+        self.assertEqual(caps["maintenance"], "")
+        self.assertIn("USB", caps["usb_status"])
+        self.assertIn("Gutenprint", caps["alignment"])
+
+    def test_printer_without_maintenance_commands(self):
+        dev = device.Device.from_device_id("MFG:Acme;MDL:Laser 9;CMD:PCL,PJL;", usb_node="/dev/usb/lp1")
+        caps = device.capabilities(dev, "escp2-x")
+        self.assertTrue(all(caps.values()))
+        self.assertIn("Acme Laser 9", caps["maintenance"])
+
+    def test_unknown_command_sets_block_nothing(self):
+        dev = device.Device(mfg="Acme", mdl="Jet 1", source="mdns", host="10.0.0.9")
+        self.assertEqual(device.capabilities(dev, "escp2-x")["maintenance"], "")
+        self.assertEqual(device.capabilities(None)["maintenance"], "")
 
 
 class NoModelNamesInCode(unittest.TestCase):

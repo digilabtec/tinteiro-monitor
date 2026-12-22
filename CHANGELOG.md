@@ -16,6 +16,12 @@ All notable changes are listed here. The format follows
 - Read-only checks against a real printer (`tests/test_live_printer.py`).
 - Project documents: README, proposal, contributing guide, security policy, code of
   conduct, CI.
+- Buttons for what the printer cannot do are disabled, with the reason in the tooltip.
+- "Forget HTTPS certificate" in the Network tab.
+
+### Security
+- The Web Config is used over HTTPS with the printer's certificate pinned on first use;
+  the Wi-Fi password is never sent over plain HTTP (it was before).
 
 ### Changed
 - CUPS queues are found by their device URI and the USB device node by sysfs, instead of
@@ -23,6 +29,7 @@ All notable changes are listed here. The format follows
 - The waste counter add-on gets the model and the counter addresses from the data file, or
   lets reinkpy detect them.
 - Python 3.11 or newer is required (`tomllib`).
+- Tests always run with temporary data folders (`tests/isolation.py`).
 
 ### Removed
 - Model names from the code (only the old application name remains until the rename).

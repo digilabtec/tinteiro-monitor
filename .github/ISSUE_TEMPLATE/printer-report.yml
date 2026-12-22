@@ -43,7 +43,7 @@ body:
     id: live
     attributes:
       label: Output of the read-only live checks
-      description: "`LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest tests.test_live_printer -v`"
+      description: "`LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -p test_live_printer.py -v`"
       render: text
   - type: input
     id: distro

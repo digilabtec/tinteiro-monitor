@@ -25,9 +25,16 @@ class _Task(QRunnable):
             res = self.fn(*self.args, **self.kwargs)
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
-            self.signals.failed.emit(str(e) or e.__class__.__name__)
+            self._report(self.signals.failed, str(e) or e.__class__.__name__)
         else:
-            self.signals.done.emit(res)
+            self._report(self.signals.done, res)
+
+    @staticmethod
+    def _report(signal, value):
+        try:
+            signal.emit(value)
+        except RuntimeError:
+            pass  # the application is shutting down: nobody is left to receive the result
 
 
 _alive = set()  # keeps signal objects alive until the task reports
