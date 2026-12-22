@@ -86,6 +86,17 @@ class Tab(QWidget):
     def __init__(self, ctx, window):
         super().__init__()
         self.ctx, self.win = ctx, window
+        self.needs = []          # (widget, feature) enabled only if the printer can do the feature
+
+    def need(self, widget, feature: str):
+        self.needs.append((widget, feature, widget.toolTip()))
+        return widget
+
+    def apply_capabilities(self, caps: dict):
+        for widget, feature, tip in self.needs:
+            reason = caps.get(feature, "")
+            widget.setEnabled(not reason)
+            widget.setToolTip(f"Indisponível: {reason}" if reason else tip)
 
     def need_host(self) -> bool:
         if not self.ctx.host:
@@ -150,11 +161,11 @@ class StatusTab(Tab):
         actions = QHBoxLayout()
         b1 = QPushButton("Atualizar")
         b1.clicked.connect(self.win.refresh_status)
-        b2 = QPushButton("Status detalhado pelo USB")
+        b2 = self.need(QPushButton("Status detalhado pelo USB"), "usb_status")
         b2.clicked.connect(self.usb_status)
-        b3 = QPushButton("Teste de bicos")
+        b3 = self.need(QPushButton("Teste de bicos"), "maintenance")
         b3.clicked.connect(lambda: self.win.maint.nozzle())
-        b4 = QPushButton("Limpeza guiada...")
+        b4 = self.need(QPushButton("Limpeza guiada..."), "maintenance")
         b4.clicked.connect(lambda: self.win.maint.guided())
         b5 = QPushButton("Imprimir arquivo (mede a tinta)...")
         b5.setToolTip("Imprime um PDF ou PostScript e registra quanta tinta cada cor leva, para a estimativa.")
@@ -343,14 +354,16 @@ class MaintenanceTab(Tab):
         head = QGroupBox("Cabeça de impressão")
         g = QGridLayout(head)
         items = [
-            ("Teste de bicos", "Imprime o padrão de verificação dos bicos (1 folha).", self.nozzle),
-            ("Limpeza de cabeça", "Uma limpeza. Gasta tinta e envia tinta para as almofadas.", self.clean),
-            ("Limpeza guiada...", "Teste → falhas? → limpeza → espera → teste, até sair perfeito.", self.guided),
+            ("Teste de bicos", "Imprime o padrão de verificação dos bicos (1 folha).", self.nozzle, "maintenance"),
+            ("Limpeza de cabeça", "Uma limpeza. Gasta tinta e envia tinta para as almofadas.", self.clean,
+             "maintenance"),
+            ("Limpeza guiada...", "Teste → falhas? → limpeza → espera → teste, até sair perfeito.", self.guided,
+             "maintenance"),
             ("Alinhamento da cabeça...", "Experimental (gutenprint). Corrige faixas e linhas desalinhadas.",
-             self.align),
+             self.align, "alignment"),
         ]
-        for i, (label, tip, fn) in enumerate(items):
-            b = QPushButton(label)
+        for i, (label, tip, fn, feature) in enumerate(items):
+            b = self.need(QPushButton(label), feature)
             b.setMinimumWidth(210)
             b.clicked.connect(fn)
             g.addWidget(b, i, 0)
@@ -506,6 +519,8 @@ class WasteTab(Tab):
         for text, fn in (("Ler contadores", self.read), ("Fazer backup da EEPROM", self.backup),
                          ("Zerar contadores...", self.reset), ("Abrir pasta de backups", self.open_backups)):
             b = QPushButton(text)
+            if fn != self.open_backups:
+                self.need(b, "maintenance")
             b.clicked.connect(fn)
             btns.addWidget(b)
         btns.addStretch()

@@ -223,3 +223,26 @@ def gutenprint_model(dev: Device | None) -> str:
         if candidate in known:
             return candidate
     return ""
+
+
+# ------------------------------------------------------------------ capabilities
+def capabilities(dev: Device | None, gutenprint: str = "") -> dict[str, str]:
+    """Features the printer cannot do, with the reason: feature -> reason ("" = available).
+
+    Features: "maintenance" (nozzle check, cleaning, guided cleaning, waste counters, all
+    through the maintenance commands), "usb_status" (needs the USB device node) and
+    "alignment" (needs a Gutenprint model). When the printer did not report its command
+    sets (e.g. only an mDNS record was seen) nothing is blocked: unknown is not "no".
+    """
+    caps = {"maintenance": "", "usb_status": "", "alignment": ""}
+    if dev and dev.cmd and not dev.remote_commands:
+        caps["maintenance"] = (f"{dev.name} não informa os comandos de manutenção "
+                               f"({'/'.join(sorted(REMOTE_COMMAND_SETS))}) no seu Device ID.")
+    if not (dev and dev.usb_node):
+        caps["usb_status"] = "a impressora não está conectada pelo USB."
+    if caps["maintenance"]:
+        caps["usb_status"] = caps["usb_status"] or caps["maintenance"]
+        caps["alignment"] = caps["maintenance"]
+    elif not gutenprint:
+        caps["alignment"] = "o Gutenprint não conhece este modelo; informe-o em data/models.toml."
+    return caps

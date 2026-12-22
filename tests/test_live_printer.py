@@ -1,8 +1,10 @@
 """Read-only checks against a real printer, through the real window. Nothing is printed.
 
 Skipped unless LIVE_PRINTER=1. With a printer on USB and/or on the LAN:
-    LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest tests.test_live_printer -v
-LIVE_WASTE=1 also reads the waste counters over USB (needs the reinkpy add-on).
+    LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -p test_live_printer.py -v
+The program's folders are temporary, as in the other tests; LIVE_REAL=1 uses your real
+settings and data instead. LIVE_WASTE=1 also reads the waste counters over USB (needs the
+reinkpy add-on: REINKPY_PYTHON=/path/to/python, or LIVE_REAL=1 to use the installed one).
 """
 import os
 import sys
@@ -10,6 +12,8 @@ import time
 import unittest
 from pathlib import Path
 
+if os.environ.get("LIVE_REAL") != "1":
+    import isolation  # noqa: F401  (temporary data folders)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -75,10 +79,18 @@ class LivePrinter(unittest.TestCase):
                 for r in range(self.win.info.table.rowCount())}
         self.assertIn(self.ctx.printer_name, rows.get("Impressora", ""))
 
+    def test_buttons_follow_the_printer_capabilities(self):
+        from l4150_monitor.core import device
+        from l4150_monitor.ui.tabs import Tab
+        caps = device.capabilities(self.ctx.device, device.gutenprint_model(self.ctx.device))
+        for tab in self.win.findChildren(Tab):
+            for widget, feature, _tip in tab.needs:
+                self.assertEqual(widget.isEnabled(), not caps[feature], f"{widget.text()}: {caps[feature]}")
+
     @unittest.skipUnless(os.environ.get("LIVE_WASTE") == "1", "LIVE_WASTE=1 not set")
     def test_waste_counters_read(self):
         from l4150_monitor.core import waste
-        py = waste.find_python(self.ctx.settings.reinkpy_python)
+        py = waste.find_python(os.environ.get("REINKPY_PYTHON") or self.ctx.settings.reinkpy_python)
         self.assertTrue(py, "reinkpy add-on not installed")
         d = waste.read(py, self.ctx.usb_queue, self.ctx.host, self.ctx.device)
         self.assertIsInstance(d["a"], int)
