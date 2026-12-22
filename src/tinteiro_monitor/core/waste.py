@@ -21,11 +21,18 @@ def candidates(configured: str = "") -> list[Path]:
     return paths
 
 
-def find_python(configured: str = "") -> str | None:
-    for p in candidates(configured):
-        if p.is_file() and os.access(p, os.X_OK) and run([str(p), "-c", "import reinkpy"], timeout=30).ok:
-            return str(p)
-    return None
+_found: dict[str, str | None] = {}
+
+
+def find_python(configured: str = "", refresh: bool = False) -> str | None:
+    """Python that can import reinkpy. Each check starts a Python (up to seconds), so the answer
+    is kept for the session; `refresh=True` checks again (after installing the add-on)."""
+    if refresh or configured not in _found:
+        _found[configured] = next(
+            (str(p) for p in candidates(configured)
+             if p.is_file() and os.access(p, os.X_OK) and run([str(p), "-c", "import reinkpy"], timeout=30).ok),
+            None)
+    return _found[configured]
 
 
 def install_reinkpy(log=print) -> str:
@@ -40,6 +47,7 @@ def install_reinkpy(log=print) -> str:
     if not r.ok:
         raise RuntimeError((r.err or r.out).strip()[-800:])
     log("reinkpy instalado.")
+    _found.clear()
     return py
 
 

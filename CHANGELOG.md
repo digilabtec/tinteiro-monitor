@@ -27,6 +27,13 @@ Version 0.4.0 in preparation.
 - Buttons for what the printer cannot do are disabled, with the reason in the tooltip.
 - "Forget HTTPS certificate" in the Network tab.
 
+### Fixed
+- The window froze when some tabs were opened: they ran external commands (`lpinfo -m`,
+  which lists every installed driver, `lpstat`, `escputil`, a Python to look for the
+  add-on) on the GUI thread. They now run in the background, and the slow answers are
+  kept for the session. A test opens every tab and fails if a command starts on the GUI
+  thread.
+
 ### Security
 - The Web Config is used over HTTPS with the printer's certificate pinned on first use;
   the Wi-Fi password is never sent over plain HTTP (it was before).
