@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 sys.path.insert(0, str(SRC))
 
-from l4150_monitor.core import device, supplies  # noqa: E402
-from l4150_monitor.core import waste_helper  # noqa: E402
+from l4150_monitor.core import (  # noqa: E402
+    device,
+    supplies,
+    waste_helper,  # noqa: E402
+)
 
 # Device ID as an ink tank printer sends it (no serial number here)
 TANK_ID = ("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR1,END4,GENEP;MDL:L4150 Series;CLS:PRINTER;"

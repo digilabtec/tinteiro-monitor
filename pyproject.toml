@@ -5,11 +5,20 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "l4150-monitor"
 version = "0.3.2"
-description = "Manutenção e monitoramento da Epson L4150 / ET-2700 no Linux"
+description = "Maintenance and monitoring of inkjet printers on Linux"
 readme = "README.md"
 license = { text = "Apache-2.0" }
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Printing",
+]
 authors = [{ name = "Andre A. Prado", email = "digilabtec.hd@gmail.com" }]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["PySide6>=6.4"]
 
 [project.optional-dependencies]
@@ -23,3 +32,14 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 l4150_monitor = ["data/*"]
+
+[project.urls]
+Source = "https://github.com/digilabtec/epson-l4150-toolkit"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade
+select = ["E", "F", "W", "I", "B", "UP"]

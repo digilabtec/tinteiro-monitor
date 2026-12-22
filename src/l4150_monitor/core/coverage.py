@@ -46,7 +46,7 @@ def page_coverage(img: QImage) -> tuple[float, float, float, float]:
     sc = sm = sy = sk = 0.0
     for row in range(h):
         line = raw[row * bpl: row * bpl + 3 * w]
-        for r, g, b in zip(line[0::3], line[1::3], line[2::3]):
+        for r, g, b in zip(line[0::3], line[1::3], line[2::3], strict=True):
             mx = max(r, g, b)
             if mx == 255 and min(r, g, b) == 255:
                 continue

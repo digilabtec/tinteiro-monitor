@@ -21,6 +21,7 @@ class LivePrinter(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from PySide6.QtWidgets import QApplication
+
         from l4150_monitor.ui.base import AppContext
         from l4150_monitor.ui.main_window import MainWindow
         cls.app = QApplication.instance() or QApplication([])

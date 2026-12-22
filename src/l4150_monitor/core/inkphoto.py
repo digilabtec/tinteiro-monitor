@@ -27,7 +27,9 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage, QImageReader
 
 SAMPLE_W, SAMPLE_H = 24, 240
-FLAT = 0.085    # below this contrast there is no boundary to find: graduation marks alone give ~0.06, real boundaries >= 0.11
+# Below this contrast there is no boundary to find: graduation marks alone give ~0.06,
+# real boundaries >= 0.11
+FLAT = 0.085
 HUES = {"Ciano": 190, "Magenta": 320, "Amarelo": 55}   # degrees
 
 

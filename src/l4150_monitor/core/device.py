@@ -59,7 +59,7 @@ class Device:
     extra: dict = field(default_factory=dict)
 
     @classmethod
-    def from_device_id(cls, text: str, **kw) -> "Device":
+    def from_device_id(cls, text: str, **kw) -> Device:
         f = parse_device_id(text)
         cmd = tuple(c.strip().upper() for c in f.get("CMD", "").split(",") if c.strip())
         return cls(f.get("MFG", ""), f.get("MDL", ""), f.get("DES", ""), cmd, **kw)
@@ -83,7 +83,7 @@ class Device:
         """True if the printer accepts the maintenance commands (nozzle check, cleaning)."""
         return bool(REMOTE_COMMAND_SETS & set(self.cmd))
 
-    def same_model(self, other: "Device | None") -> bool:
+    def same_model(self, other: Device | None) -> bool:
         return bool(other and self.mdl and model_key(self.mdl) == model_key(other.mdl))
 
     @property

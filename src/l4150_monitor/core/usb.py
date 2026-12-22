@@ -46,7 +46,7 @@ def usb_guard(queue: str, host: str = "", close_util: bool = True):
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise UsbBusy("outro processo está usando a impressora (lock)")
+            raise UsbBusy("outro processo está usando a impressora (lock)") from None
         if cupsq.busy(queue):
             raise UsbBusy("há trabalhos na fila de impressão. Espere terminar.")
         if host:

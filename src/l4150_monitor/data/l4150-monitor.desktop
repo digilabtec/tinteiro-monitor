@@ -6,6 +6,6 @@ Comment=Status, teste de bicos, limpeza, alinhamento, almofadas e Wi-Fi da Epson
 Exec=l4150-monitor
 Icon=l4150-monitor
 Terminal=false
-Categories=System;Settings;HardwareSettings;Printing;Qt;
+Categories=Settings;HardwareSettings;Printing;Qt;
 Keywords=epson;l4150;et-2700;impressora;printer;bicos;nozzle;limpeza;almofada;
 StartupWMClass=l4150-monitor
