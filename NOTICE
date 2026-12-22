@@ -1,0 +1,14 @@
+Inkjet printer maintenance and monitoring for Linux (working name)
+Copyright 2026 Andre A. Prado
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It started as the monitor/ folder of https://github.com/digilabtec/epson-l4150-toolkit
+(same author, same license) and was extracted with its history.
+
+Optional components, not included and run as separate programs:
+- reinkpy (https://codeberg.org/atufi/reinkpy), AGPL-3.0-or-later: waste counter add-on.
+- escputil from Gutenprint, GPL-2.0-or-later: nozzle check, cleaning, alignment.
+
+Brand and model names are trademarks of their owners. They appear only as reported by the
+printers or to describe compatibility; this project is not affiliated with any printer vendor.
