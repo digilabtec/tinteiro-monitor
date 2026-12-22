@@ -7,7 +7,9 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBo
                                QPlainTextEdit, QProgressBar, QPushButton, QRadioButton, QSpinBox,
                                QStackedWidget, QVBoxLayout, QWidget)
 
+from ..core import device as devmod
 from ..core import history, usb, waste
+from ..core.config import VENV_DIR
 from ..core.align import AlignmentSession
 from ..core.webconfig import WebConfig
 from .base import confirm, error_box, info_box, run_async
@@ -161,10 +163,11 @@ class AlignmentWizard(QDialog):
         # 0: warning
         p0 = QWidget()
         l0 = QVBoxLayout(p0)
-        t = QLabel("<p>Usa o alinhamento do <b>gutenprint</b> (escputil) para o modelo Epson ET-2700, que tem o "
-                   "mesmo hardware da L4150. O próprio gutenprint avisa que o procedimento <b>não é aprovado pela "
-                   "Epson</b> e que, mal usado, pode piorar a impressão.</p>"
-                   "<p><b>Ainda não foi testado numa L4150.</b> Os valores só são gravados na impressora se você "
+        gp = devmod.gutenprint_model(ctx.device) or "desconhecido"
+        t = QLabel(f"<p>Usa o alinhamento do <b>gutenprint</b> (escputil) com o modelo <b>{gp}</b>. O próprio "
+                   "gutenprint avisa que o procedimento <b>não é aprovado pelo fabricante</b> e que, mal usado, "
+                   "pode piorar a impressão.</p>"
+                   "<p><b>Ainda não foi testado em impressora real.</b> Os valores só são gravados se você "
                    "escolher <i>Salvar</i> no fim; até lá dá para sair sem mudar nada.</p>"
                    "<p>Gasta 2 folhas A4 (padrões e verificação).</p>")
         t.setWordWrap(True)
@@ -235,7 +238,7 @@ class AlignmentWizard(QDialog):
     def begin(self):
         def work():
             usb.preflight(self.ctx.usb_queue, self.ctx.host)
-            s = AlignmentSession(self.ctx.usb_queue)
+            s = AlignmentSession(self.ctx.usb_queue, devmod.gutenprint_model(self.ctx.device))
             s.start()
             return s
         self._wait("Preparando o escputil...")
@@ -318,8 +321,8 @@ class WifiSetupDialog(QDialog):
         self.setMinimumSize(520, 460)
         lay = QVBoxLayout(self)
         t = QLabel(f"<p>A impressora (em <b>{ctx.host or '?'}</b>) procura as redes e você escolhe uma. "
-                   "A senha vai direto para a impressora e não fica salva neste PC. A L4150 só usa "
-                   "<b>2,4 GHz</b>.</p><p>Depois de aplicar, a impressora troca de rede e este endereço deixa "
+                   "A senha vai direto para a impressora e não fica salva neste PC. Confira no manual se ela "
+                   "usa só <b>2,4 GHz</b>.</p><p>Depois de aplicar, a impressora troca de rede e este endereço deixa "
                    "de responder.</p>")
         t.setWordWrap(True)
         lay.addWidget(t)
@@ -405,7 +408,7 @@ class InstallReinkpyDialog(QDialog):
         lay = QVBoxLayout(self)
         t = QLabel("<p>A leitura e o reset do contador da almofada usam a biblioteca <b>reinkpy</b> "
                    "(Codeberg, licença AGPL-3.0-or-later). Ela é instalada num ambiente Python próprio do "
-                   "programa, em <code>~/.local/share/l4150-monitor/venv</code>. Precisa de internet e do "
+                   f"programa, em <code>{VENV_DIR}</code>. Precisa de internet e do "
                    "<code>git</code>.</p>")
         t.setWordWrap(True)
         lay.addWidget(t)

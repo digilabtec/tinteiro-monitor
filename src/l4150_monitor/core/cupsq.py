@@ -75,31 +75,35 @@ def print_file(queue: str, path: str, title: str, opts: dict | None = None) -> s
     return m.group(1) if m else r.out.strip()
 
 
-def find_ppd() -> str:
-    """Driver name of the Epson ESC/P-R L4150 PPD as listed by `lpinfo -m`."""
-    for line in run(["lpinfo", "-m"], timeout=60).out.splitlines():
-        name = line.split(" ", 1)[0]
-        if "L4150" in line and "escpr" in name.lower():
-            return name
-    return ""
+def _matches(text: str, mdl: str) -> bool:
+    import urllib.parse
+    norm = lambda t: " ".join(urllib.parse.unquote(t).split()).casefold()  # noqa: E731
+    return bool(mdl) and norm(mdl) in norm(text)
 
 
-def network_uri() -> str:
+def find_ppd(mdl: str) -> str:
+    """Driver for this model as listed by `lpinfo -m`: ESC/P-R first, then any other."""
+    lines = [line for line in run(["lpinfo", "-m"], timeout=60).out.splitlines() if _matches(line, mdl)]
+    lines.sort(key=lambda line: "escpr" not in line.split(" ", 1)[0].lower())
+    return lines[0].split(" ", 1)[0] if lines else ""
+
+
+def network_uri(mdl: str, host: str = "") -> str:
     out = run(["lpinfo", "--include-schemes", "dnssd,socket", "--timeout", "10", "-v"], timeout=40).out
     for line in out.splitlines():
         uri = line.split(None, 1)[-1]
-        if "L4150" in uri and not uri.startswith("usb"):
+        if not uri.startswith("usb") and (_matches(uri, mdl) or (host and host in uri)):
             return uri
     return ""
 
 
-def create_net_queue(name: str) -> str:
-    uri, ppd = network_uri(), find_ppd()
+def create_net_queue(name: str, mdl: str, description: str, host: str = "") -> str:
+    uri, ppd = network_uri(mdl, host), find_ppd(mdl)
     if not uri:
         raise RuntimeError("impressora não encontrada na rede pelo CUPS")
     if not ppd:
-        raise RuntimeError("driver Epson ESC/P-R da L4150 não instalado")
-    cmd = ["lpadmin", "-p", name, "-E", "-v", uri, "-m", ppd, "-D", "EPSON L4150 Series (Wi-Fi)",
+        raise RuntimeError(f"nenhum driver instalado para {mdl}")
+    cmd = ["lpadmin", "-p", name, "-E", "-v", uri, "-m", ppd, "-D", f"{description} (rede)",
            "-o", "printer-is-shared=false"]
     r = run(cmd, timeout=60)
     if not r.ok:

@@ -1,4 +1,5 @@
 """The main window tabs."""
+import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -10,8 +11,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, Q
                                QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
                                QSpinBox, QSystemTrayIcon, QVBoxLayout, QWidget)
 
-from .. import __version__
-from ..core import cupsq, history, infopage, ink, netstatus, scanqa, usb, waste
+from .. import APP_ID, APP_NAME, __version__
+from ..core import device as devmod
+from ..core import cupsq, history, infopage, ink, scanqa, supplies, usb, waste
 from ..core.config import AUTOSTART_FILE, BACKUP_DIR, SCAN_DIR
 from ..core.webconfig import WebConfig
 from .base import (StatusLight, TankWidget, confirm, error_box, fill_table, heading, info_box,
@@ -20,9 +22,14 @@ from .dialogs import (AlignmentWizard, GuidedCleaningDialog, InkLevelsDialog, In
                       WifiSetupDialog)
 
 TANKS = [("Preto", "#222222"), ("Ciano", "#00a3e0"), ("Magenta", "#e0007a"), ("Amarelo", "#f2d600")]
-# The black tank has the same height as the colour tanks but is wider: its bottle is 127 ml against
-# 70 ml (L4150 brochure), and the Epson manual draws its window about twice as wide.
-TANK_WIDTH = {"Preto": 127 / 70}
+# Tanks are drawn with the same height; the black one is wider when its bottle is bigger
+# (bottle_ml in data/models.toml), as the vendor manuals draw the tank windows.
+
+
+def tank_widths(dev) -> dict:
+    ml = (dev.data.get("bottle_ml") if dev else None) or {}
+    black, color = ml.get("black"), ml.get("color")
+    return {"Preto": black / color} if black and color else {}
 PT_KEYS = {
     "Printer Status": "Status", "Firmware": "Firmware", "Serial Number": "Número de série",
     "Network MAC Address": "MAC (rede)", "Wi-Fi Direct MAC Address": "MAC (Wi-Fi Direct)",
@@ -78,6 +85,9 @@ class Tab(QWidget):
 
 # ------------------------------------------------------------------------------ status
 class StatusTab(Tab):
+    ESTIMATE_NOTE = ("A impressora não mede o nível de tinta (sem chip ou sensor). Informe o nível que você vê "
+                     "nos tanques; o programa estima o gasto pelas páginas impressas e pelas limpezas.")
+
     def __init__(self, ctx, window):
         super().__init__(ctx, window)
         lay = QVBoxLayout(self)
@@ -101,22 +111,23 @@ class StatusTab(Tab):
 
         tanks = QGroupBox("Tanques de tinta")
         tl = QVBoxLayout(tanks)
-        self.ink_note = QLabel("A L4150 não tem sensor de nível. Informe o nível que você vê nos tanques; o "
-                               "programa estima o gasto pelas páginas impressas e pelas limpezas.")
+        self.ink_note = QLabel(self.ESTIMATE_NOTE)
         self.ink_note.setWordWrap(True)
         tl.addWidget(self.ink_note)
         row = QHBoxLayout()
+        self.tank_row = row
         self.tanks = {}
         for name, color in TANKS:
-            ratio = TANK_WIDTH.get(name, 1.0)
-            w = TankWidget(name, color, ratio)
+            w = TankWidget(name, color, 1.0)
             self.tanks[name] = w
-            row.addWidget(w, round(10 * ratio))
+            row.addWidget(w, 10)
         tl.addLayout(row)
         rb = QPushButton("Informar níveis / recarga...")
         rb.clicked.connect(self.enter_levels)
+        self.levels_btn = rb
         tl.addWidget(rb, 0, Qt.AlignLeft)
         self.estimates = []
+        self.reported = None
         self.last_pages = None
         self.counters = (None, None)
         lay.addWidget(tanks, 1)
@@ -159,27 +170,77 @@ class StatusTab(Tab):
         self.update_tanks(st.page_count)
 
     def update_tanks(self, pages=None):
-        """Re-estimates the levels; reads the B&W/colour counters only when the page total changed."""
-        if pages is not None and pages == self.last_pages and self.estimates:
+        """Ink levels: the ones the printer measures (chip or sensor), else the estimate. The page
+        counters are read again only when the page total changed."""
+        if pages is not None and pages == self.last_pages and (self.estimates or self.reported):
             return
         self.last_pages = pages
 
         def work():
+            report = supplies.read(self.ctx.host) if self.ctx.host else supplies.InkReport()
+            if report.measured:
+                return report
             if self.ctx.host:
                 try:
                     self.counters = ink.page_counters(WebConfig(self.ctx.host).counters())
                 except Exception:  # noqa: BLE001  (offline: keep the last counters)
                     pass
-            return ink.estimate(self.model(), *self.counters)
-        run_async(work, on_done=self.show_estimates)
+            m = self.model()
+            return ink.estimate(m, *self.counters) if m else None
+        run_async(work, on_done=self.show_ink)
+
+    def show_ink(self, result):
+        if isinstance(result, supplies.InkReport):
+            self.show_reported(result)
+        else:
+            self.reported = None
+            self.ink_note.setText(self.ESTIMATE_NOTE)
+            self.levels_btn.setEnabled(True)
+            self.show_estimates(result)
+
+    def show_reported(self, report):
+        """Levels measured by the printer: shown as they are, no estimate."""
+        self.reported, self.estimates = report, []
+        self.ink_note.setText("Níveis informados pela própria impressora (chip ou sensor).")
+        self.levels_btn.setEnabled(False)
+        warn = self.ctx.settings.ink_warn_pct
+        today = datetime.now().date().isoformat()
+        for name, w in self.tanks.items():
+            level = report.levels.get(name)
+            w.set_level(level, "informado pela impressora" if level is not None else "não informado", warn)
+            if level is not None and level < warn and not ink.warned_since(name, today):
+                history.log("ink_low", f"{name} = {level}% (informado pela impressora)")
+                self.ctx.log_changed.emit()
+                tray = getattr(self.win, "tray", None)
+                if tray and self.ctx.settings.notify:
+                    tray.showMessage("Tinta baixa", f"{name}: {level}%.", QSystemTrayIcon.Warning)
+
+    def apply_device(self, dev):
+        """Tank proportions for the detected printer."""
+        widths = tank_widths(dev)
+        for name, w in self.tanks.items():
+            w.width_ratio = widths.get(name, 1.0)
+            self.tank_row.setStretchFactor(w, round(10 * w.width_ratio))
+            w.update()
+        self.estimates, self.reported = [], None
+        self.update_tanks()
 
     def model(self):
-        s = self.ctx.settings
-        return ink.Model(s.ink_yield_black, s.ink_yield_color, s.ink_clean_pct)
+        """Ink model from the settings, else from data/models.toml; None if the yield is unknown."""
+        s, data = self.ctx.settings, (self.ctx.device.data if self.ctx.device else {})
+        black = s.ink_yield_black or data.get("yield_black", 0)
+        color = s.ink_yield_color or data.get("yield_color", 0)
+        if not (black and color):
+            return None
+        return ink.Model(black, color, s.ink_clean_pct)
 
     def show_estimates(self, estimates):
         self.estimates = estimates
         warn = self.ctx.settings.ink_warn_pct
+        if estimates is None:
+            for w in self.tanks.values():
+                w.set_level(None, "rendimento desconhecido: informe em Configurações", warn)
+            return
         for e in estimates:
             w = self.tanks[e.tank]
             if not e.known:
@@ -205,6 +266,10 @@ class StatusTab(Tab):
                                      QSystemTrayIcon.Warning)
 
     def enter_levels(self):
+        if self.model() is None:
+            error_box(self, "Níveis de tinta", "O rendimento desta impressora é desconhecido. "
+                                               "Informe as páginas por tanque em Configurações.")
+            return
         current = self.estimates or ink.estimate(self.model(), *self.counters)
         d = InkLevelsDialog(current, self)
         if not d.exec():
@@ -246,7 +311,9 @@ class StatusTab(Tab):
             lines += [f"Erro: {usb.translate(e)}" for e in st["errors"]]
             lines += [f"Aviso: {usb.translate(w)}" for w in st["warnings"] if "Ink Low" not in w]
             info_box(self, "Status pelo USB", "\n".join(lines) + "\n\n(níveis de tinta ignorados: sem sensor)")
-        run_async(usb.usb_status, self.ctx.usb_queue, self.ctx.host, on_done=done,
+        dev = self.ctx.device
+        run_async(usb.usb_status, self.ctx.usb_queue, self.ctx.host, dev.usb_node if dev else "",
+                  devmod.gutenprint_model(dev), on_done=done,
                   on_error=lambda m: error_box(self, "Status pelo USB", m))
 
 
@@ -376,9 +443,10 @@ class MaintenanceTab(Tab):
                     ("WI-FI DIRECT", [(pt(k), v) for k, v in direct if k != "Password"], 105)]
             right = [(f"REDE (lido de {self.ctx.host})", [(pt(k), v) for k, v in net if k != "Password"], 105),
                      ("CONTADORES", [(pt(k), v) for k, v in wc.counters()], 150)]
-            filas = [(q, cupsq.queue_uri(q)) for q in cupsq.queues() if "L4150" in q]
-            ps = Path(tempfile.mkstemp(prefix="l4150-info-", suffix=".ps")[1])
-            ps.write_text(infopage.build(left, right, filas), encoding="latin-1", errors="replace")
+            filas = [(q, cupsq.queue_uri(q)) for q in (self.ctx.usb_queue, self.ctx.net_queue) if q]
+            ps = Path(tempfile.mkstemp(prefix=f"{APP_ID}-info-", suffix=".ps")[1])
+            ps.write_text(infopage.build(left, right, filas, self.ctx.printer_name), encoding="latin-1",
+                          errors="replace")
             return cupsq.print_file(self.ctx.usb_queue, ps, "Informações da impressora", {"media": "A4"})
         self._run("Página de informações", work, kind="print")
 
@@ -439,10 +507,16 @@ class WasteTab(Tab):
                          + (f" ({py})" if py else " — instale para ler e zerar os contadores."))
         self.install_btn.setVisible(not py)
         s = self.ctx.settings
-        self.ref.setText(f"A Epson não publica o limite. As barras usam como 100% os valores em que uma L4150 "
-                         f"travou ({s.waste_ref_a} e {s.waste_ref_b}); ajuste em Configurações.")
-        self.bars["a"].setRange(0, s.waste_ref_a)
-        self.bars["b"].setRange(0, s.waste_ref_b)
+        data_ref = (self.ctx.device.data.get("waste_ref") if self.ctx.device else None) or [0, 0]
+        ref_a, ref_b = s.waste_ref_a or data_ref[0], s.waste_ref_b or data_ref[1]
+        if ref_a and ref_b:
+            self.ref.setText(f"O fabricante não publica o limite. As barras usam como 100% os valores em que "
+                             f"uma impressora deste modelo travou ({ref_a} e {ref_b}); ajuste em Configurações.")
+        else:
+            self.ref.setText("O fabricante não publica o limite e este modelo não tem valor de referência: "
+                             "as barras mostram só o valor lido. Informe uma referência em Configurações.")
+        self.bars["a"].setRange(0, ref_a or 1)
+        self.bars["b"].setRange(0, ref_b or 1)
         self.backups.clear()
         for p in waste.backups():
             self.backups.addItem(p.name)
@@ -472,7 +546,7 @@ class WasteTab(Tab):
     def read(self):
         py = self._need()
         if py:
-            run_async(waste.read, py, self.ctx.usb_queue, self.ctx.host, on_done=self.show_counters,
+            run_async(waste.read, py, self.ctx.usb_queue, self.ctx.host, self.ctx.device, on_done=self.show_counters,
                       on_error=lambda m: error_box(self, "Almofadas", m))
 
     def backup(self):
@@ -483,7 +557,7 @@ class WasteTab(Tab):
                 self.ctx.log_changed.emit()
                 self.update_env()
                 info_box(self, "Backup", f"Backup salvo em\n{d['backup']}")
-            run_async(waste.backup, py, self.ctx.usb_queue, self.ctx.host, on_done=done,
+            run_async(waste.backup, py, self.ctx.usb_queue, self.ctx.host, self.ctx.device, on_done=done,
                       on_error=lambda m: error_box(self, "Backup", m))
 
     def reset(self):
@@ -504,7 +578,7 @@ class WasteTab(Tab):
             info_box(self, "Reset", f"Contadores: {d['before']['a']} → {d['after']['a']} e "
                                     f"{d['before']['b']} → {d['after']['b']}.\nBackup: {d['backup']}\n\n"
                                     "Desligue a impressora, espere 10 s e ligue de novo.")
-        run_async(waste.reset, py, self.ctx.usb_queue, self.ctx.host, on_done=done,
+        run_async(waste.reset, py, self.ctx.usb_queue, self.ctx.host, self.ctx.device, on_done=done,
                   on_error=lambda m: error_box(self, "Reset", m))
 
     def open_backups(self):
@@ -585,9 +659,9 @@ class NetworkTab(Tab):
         self.direct_info = None
 
     def refresh(self):
-        q = self.ctx.settings.net_queue
-        uri = cupsq.queue_uri(q)
-        self.queue_lbl.setText(f"Fila de impressão Wi-Fi <b>{q}</b>: " + (uri or "não existe neste PC"))
+        q = self.ctx.net_queue
+        uri = cupsq.queue_uri(q) if q else ""
+        self.queue_lbl.setText(f"Fila de impressão pela rede <b>{q or '-'}</b>: " + (uri or "não existe neste PC"))
         if not self.ctx.host:
             return
 
@@ -624,11 +698,15 @@ class NetworkTab(Tab):
             info_box(self, "Wi-Fi Direct", f"Senha do Wi-Fi Direct: {self.direct_info['password'] or '(vazia)'}")
 
     def create_queue(self):
-        q = self.ctx.settings.net_queue
+        dev = self.ctx.device
+        if not dev or not dev.mdl:
+            error_box(self, "Fila Wi-Fi", "Modelo da impressora desconhecido: conecte-a pelo USB ou pela rede.")
+            return
+        q = self.ctx.net_queue or re.sub(r"[^A-Za-z0-9_-]+", "-", dev.model).strip("-") + "-Rede"
         if cupsq.queue_uri(q):
             info_box(self, "Fila Wi-Fi", f"A fila {q} já existe.")
             return
-        run_async(cupsq.create_net_queue, q, on_done=lambda uri: (info_box(self, "Fila Wi-Fi", f"Fila {q} criada:\n{uri}"),
+        run_async(cupsq.create_net_queue, q, dev.mdl, dev.name, dev.host, on_done=lambda uri: (info_box(self, "Fila Wi-Fi", f"Fila {q} criada:\n{uri}"),
                                                                    self.refresh()),
                   on_error=lambda m: error_box(self, "Fila Wi-Fi", m))
 
@@ -703,8 +781,8 @@ class SettingsTab(Tab):
         inf.addRow("Rendimento de um tanque colorido:", self.y_color)
         inf.addRow("Gasto de uma limpeza de cabeça:", self.clean_pct)
         inf.addRow("Avisar quando ficar abaixo de:", self.ink_warn)
-        src = QLabel("Rendimento: folheto da Epson L4150 (ISO 24711/24712: 7.500 páginas de preto, 6.000 coloridas). "
-                     "O gasto da limpeza não é publicado pela Epson; a estimativa se corrige quando você informa o "
+        src = QLabel("Rendimento: 0 = valor do modelo em data/models.toml (ISO/IEC 24711/24712), quando houver. "
+                     "O gasto da limpeza não é publicado pelo fabricante; a estimativa se corrige quando você informa o "
                      "nível de novo. Limpezas feitas pelo botão da impressora não são contadas.")
         src.setWordWrap(True)
         src.setStyleSheet("color: #666")
@@ -756,7 +834,7 @@ class SettingsTab(Tab):
         cur = self.queue_box.currentText()
         self.queue_box.blockSignals(True)
         self.queue_box.clear()
-        self.queue_box.addItems([q for q in cupsq.queues() if "L4150" in q] or [self.ctx.usb_queue])
+        self.queue_box.addItems([q for q in (self.ctx.usb_queue, self.ctx.net_queue) if q] or cupsq.queues())
         if cur:
             self.queue_box.setCurrentText(cur)
         self.queue_box.blockSignals(False)
@@ -839,8 +917,8 @@ class SettingsTab(Tab):
 def set_autostart(on: bool):
     if on:
         AUTOSTART_FILE.parent.mkdir(parents=True, exist_ok=True)
-        AUTOSTART_FILE.write_text("[Desktop Entry]\nType=Application\nName=Monitor L4150\n"
-                                  "Exec=l4150-monitor --tray\nIcon=l4150-monitor\nX-GNOME-Autostart-enabled=true\n")
+        AUTOSTART_FILE.write_text(f"[Desktop Entry]\nType=Application\nName={APP_NAME}\n"
+                                  f"Exec={APP_ID} --tray\nIcon={APP_ID}\nX-GNOME-Autostart-enabled=true\n")
     else:
         AUTOSTART_FILE.unlink(missing_ok=True)
 
@@ -852,7 +930,8 @@ class QueueTab(Tab):
         lay = QVBoxLayout(self)
         self.table = kv_table([], ("Trabalho", "Usuário", "Tamanho", "Enviado em"))
         lay.addWidget(self.table)
-        note = QLabel("Cancelar um trabalho no meio da impressão faz a L4150 reiniciar o USB por alguns segundos.")
+        note = QLabel("Cancelar um trabalho no meio da impressão pode fazer a impressora reiniciar o USB por "
+                      "alguns segundos.")
         note.setWordWrap(True)
         lay.addWidget(note)
         row = QHBoxLayout()
@@ -867,7 +946,7 @@ class QueueTab(Tab):
 
     def refresh(self):
         rows = []
-        for q in {self.ctx.settings.usb_queue, self.ctx.settings.net_queue}:
+        for q in {self.ctx.usb_queue, self.ctx.net_queue} - {""}:
             rows += [(j["id"], j["user"], j["size"], j["when"]) for j in cupsq.jobs(q)]
         fill_table(self.table, rows or [("(nenhum trabalho na fila)", "", "", "")])
 
@@ -955,9 +1034,15 @@ class InfoTab(Tab):
         lay.addWidget(b, 0, Qt.AlignLeft)
 
     def refresh(self):
-        base = [("Monitor L4150", __version__), ("Fila USB", f"{self.ctx.usb_queue}: {cupsq.queue_uri(self.ctx.usb_queue)}"),
-                ("Fila Wi-Fi", f"{self.ctx.settings.net_queue}: {cupsq.queue_uri(self.ctx.settings.net_queue) or 'não existe'}"),
-                ("Driver", cupsq.find_ppd() or "não encontrado"),
+        dev = self.ctx.device
+        uq, nq = self.ctx.usb_queue, self.ctx.net_queue
+        base = [(APP_NAME, __version__),
+                ("Impressora", f"{self.ctx.printer_name} (detectada por {dev.source})" if dev else "não detectada"),
+                ("Comandos de manutenção", ("sim" if dev.remote_commands else "não") if dev and dev.cmd else "?"),
+                ("Fila USB", f"{uq}: {cupsq.queue_uri(uq)}" if uq else "não existe"),
+                ("Fila de rede", f"{nq}: {cupsq.queue_uri(nq)}" if nq else "não existe"),
+                ("Driver", (cupsq.find_ppd(dev.mdl) if dev and dev.mdl else "") or "não encontrado"),
+                ("Modelo no Gutenprint", devmod.gutenprint_model(dev) or "desconhecido"),
                 ("escputil", "instalado" if usb.have("escputil") else "não instalado"),
                 ("reinkpy", waste.find_python(self.ctx.settings.reinkpy_python) or "não instalado")]
         fill_table(self.table, base)

@@ -6,8 +6,8 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QHeaderView, QLabel, QMessageBox, QSizePolicy, QTableWidget,
                                QTableWidgetItem, QWidget)
 
-from ..core import netstatus
-from ..core.config import Settings
+from ..core import device as devmod
+from ..core.config import WIFI_DIRECT_PREFIX, Settings
 
 
 class _Signals(QObject):
@@ -65,12 +65,23 @@ class AppContext(QObject):
         self.settings = Settings.load()
         self.host = self.settings.host
         self.status = None
+        self.device = None            # core.device.Device, as the printer describes itself
+        self._queues = ("", "")       # (USB, network) CUPS queues that point to it
 
     def resolve_host(self) -> str:
-        if self.settings.host:
-            return self.settings.host
-        ips = netstatus.discover()
-        return ips[0] if ips else ""
+        """Detects the printer (USB, configured host, mDNS) and its queues; returns its address."""
+        dev = devmod.detect(self.settings.host, exclude_prefix=WIFI_DIRECT_PREFIX)
+        if dev and not dev.host:
+            net = devmod.find_network(prefer=dev, exclude_prefix=WIFI_DIRECT_PREFIX)
+            if net and (net.same_model(dev) or not dev.known):
+                dev.host = net.host
+        self.device = dev
+        self._queues = (devmod.queue_for(dev, network=False), devmod.queue_for(dev, network=True))
+        return (dev.host if dev else "") or self.settings.host
+
+    @property
+    def printer_name(self) -> str:
+        return self.device.name if self.device and (self.device.mdl or self.device.des) else "impressora"
 
     def set_host(self, host: str):
         if host != self.host:
@@ -82,8 +93,12 @@ class AppContext(QObject):
         self.status_changed.emit(st)
 
     @property
-    def usb_queue(self):
-        return self.settings.usb_queue
+    def usb_queue(self) -> str:
+        return self.settings.usb_queue or self._queues[0]
+
+    @property
+    def net_queue(self) -> str:
+        return self.settings.net_queue or self._queues[1]
 
 
 def error_box(parent, title, msg):
@@ -145,7 +160,7 @@ class StatusLight(QWidget):
 
 
 class TankWidget(QWidget):
-    """Ink tank drawing with the estimated level. The L4150 has no level sensor:
+    """Ink tank drawing with the estimated level. Ink tank printers have no level sensor:
     the level is entered by the user and then estimated from pages and cleanings."""
 
     def __init__(self, name, color, width_ratio=1.0):

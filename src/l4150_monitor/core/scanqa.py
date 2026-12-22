@@ -1,4 +1,4 @@
-"""Scan a printed test page with the L4150 scanner and measure banding and density.
+"""Scan a printed test page with the printer's own scanner and measure banding and density.
 
 Same method as scan_analise.py: only the epsonscan2 SANE backend is probed (the
 epsonds backend also opens the printer and causes needless USB traffic), the scan

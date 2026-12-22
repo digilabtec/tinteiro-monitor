@@ -1,29 +1,33 @@
 """Runs inside a Python that has reinkpy (AGPL-3.0-or-later, installed separately).
 
 Kept as a separate process so the application itself never imports reinkpy.
-Usage: python waste_helper.py read|backup DIR|reset DIR
+Usage: python waste_helper.py read|backup DIR|reset DIR [--model NAME] [--counters JSON]
+
+--model     reinkpy model name; without it reinkpy detects the model the printer reports.
+--counters  {"a": [lo, hi], "b": [lo, hi], "other": [addr, ...]}: 2-byte little-endian
+            waste counters; without it the "waste counter" pairs of reinkpy's database.
 Prints one JSON object on stdout.
 """
+import argparse
 import json
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-MODEL = "L4150"
-COUNTERS = {"a": (48, 49), "b": (52, 53)}   # 2-byte little-endian waste counters
-OTHER = (28, 47, 50, 51, 54, 55)
 
-
-def find():
+def find(model: str):
     import reinkpy
-    last = "impressora L4150 não encontrada no USB"
+    last = "impressora não encontrada no USB"
     for attempt in range(3):
-        devs = [d for d in reinkpy.Device.find() if "L4150" in str(d) or "ET-2700" in str(d)]
+        devs = list(reinkpy.Device.find())
         devs.sort(key=lambda d: 0 if "@usb:" in str(d) else 1)
         for d in devs:
             e = d.epson
-            e.configure(MODEL)
+            e.configure(model or True)
+            if not e.spec.model:
+                last = f"modelo {model or e.detected_model or '?'} não está na base do reinkpy"
+                continue
             try:
                 e.read_eeprom(0)
                 return str(d), e
@@ -33,9 +37,24 @@ def find():
     raise RuntimeError(last)
 
 
-def counters(e):
-    vals = dict(e.read_eeprom(*sorted({a for p in COUNTERS.values() for a in p} | set(OTHER))))
-    out = {k: (vals.get(lo) or 0) + 256 * (vals.get(hi) or 0) for k, (lo, hi) in COUNTERS.items()}
+def layout(e, given: dict | None) -> tuple[dict, tuple]:
+    """Counter pairs and extra addresses: the given ones, else reinkpy's waste counter pairs."""
+    if given:
+        pairs = {k: tuple(v) for k, v in given.items() if k != "other"}
+        return pairs, tuple(given.get("other", ()))
+    pairs, other = {}, []
+    for m in e.spec.mem:
+        if "waste counter" in m.get("desc", "").lower():
+            if len(m["addr"]) == 2 and len(pairs) < 2:
+                pairs["ab"[len(pairs)]] = tuple(m["addr"])
+            else:
+                other += m["addr"]
+    return pairs, tuple(other)
+
+
+def counters(e, pairs: dict, other: tuple):
+    vals = dict(e.read_eeprom(*sorted({a for p in pairs.values() for a in p} | set(other))))
+    out = {k: (vals.get(lo) or 0) + 256 * (vals.get(hi) or 0) for k, (lo, hi) in pairs.items()}
     out["raw"] = {str(a): vals.get(a) for a in sorted(vals)}
     return out
 
@@ -48,18 +67,24 @@ def backup(e, folder: Path):
 
 
 def main():
-    cmd = sys.argv[1]
-    dev, e = find()
-    res = {"device": dev.split("@")[0]}
-    if cmd == "read":
-        res.update(counters(e))
-    elif cmd in ("backup", "reset"):
-        res["backup"] = backup(e, Path(sys.argv[2]))
-        if cmd == "reset":
-            res["before"] = counters(e)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=("read", "backup", "reset"))
+    ap.add_argument("folder", nargs="?")
+    ap.add_argument("--model", default="")
+    ap.add_argument("--counters", default="")
+    args = ap.parse_args()
+    dev, e = find(args.model)
+    pairs, other = layout(e, json.loads(args.counters) if args.counters else None)
+    res = {"device": dev.split("@")[0], "model": e.spec.model}
+    if args.cmd == "read":
+        res.update(counters(e, pairs, other))
+    else:
+        res["backup"] = backup(e, Path(args.folder))
+        if args.cmd == "reset":
+            res["before"] = counters(e, pairs, other)
             e.reset_waste()
             time.sleep(1)
-            res["after"] = counters(e)
+            res["after"] = counters(e, pairs, other)
     print(json.dumps(res))
 
 

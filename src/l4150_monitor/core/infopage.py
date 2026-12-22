@@ -1,6 +1,8 @@
 """One A4 page with everything the printer reports (same layout as pagina_info.py)."""
 from datetime import datetime
 
+from .. import APP_NAME
+
 W, H = 595, 842
 M = 0.55 * 72
 X0, X1 = M, W - M
@@ -11,8 +13,9 @@ def _esc(t: str) -> str:
     return t.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def build(sections_left: list, sections_right: list, footer_rows: list) -> str:
-    """sections: [(title, [(key, value), ...], key_width)]; footer_rows: [(name, value)]."""
+def build(sections_left: list, sections_right: list, footer_rows: list, printer: str = "impressora") -> str:
+    """sections: [(title, [(key, value), ...], key_width)]; footer_rows: [(name, value)];
+    printer: the name the printer reports."""
     o = ["%!PS-Adobe-3.0", f"%%BoundingBox: 0 0 {W} {H}", "%%Pages: 1", "%%Page: 1 1"]
     for src, dst in (("Helvetica", "HelvL"), ("Helvetica-Bold", "HelvBL")):
         o.append(f"/{src} findfont dup length dict begin {{1 index /FID ne {{def}} {{pop pop}} ifelse}} forall "
@@ -23,7 +26,7 @@ def build(sections_left: list, sections_right: list, footer_rows: list) -> str:
 
     y = H - M
     o.append(f"0 setgray {X0} {y-26} {X1-X0} 26 rectfill")
-    text(X0 + 8, y - 18, "EPSON L4150 - INFORMAÇÕES DA IMPRESSORA", "HelvBL", 14, 1)
+    text(X0 + 8, y - 18, f"{printer.upper()} - INFORMAÇÕES DA IMPRESSORA", "HelvBL", 14, 1)
     text(X1 - 140, y - 17, datetime.now().strftime("gerado em %d/%m/%Y %H:%M"), "HelvL", 8, 1)
     y -= 40
     colw = (X1 - X0) / 2 - 8
@@ -53,6 +56,6 @@ def build(sections_left: list, sections_right: list, footer_rows: list) -> str:
             text(X0, yy, name, "HelvBL", 7.5)
             text(X0 + 80, yy, uri[:110], "HelvL", 7)
             yy -= 10
-    text(X0, M, "Gerado pelo Monitor L4150 a partir do Web Config, SNMP e CUPS.", "HelvL", 6, 0.4)
+    text(X0, M, f"Gerado pelo {APP_NAME} a partir do Web Config, SNMP e CUPS.", "HelvL", 6, 0.4)
     o += ["showpage", "%%EOF"]
     return "\n".join(o) + "\n"

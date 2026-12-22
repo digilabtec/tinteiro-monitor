@@ -52,19 +52,31 @@ def _call(python: str, *args) -> dict:
     return data
 
 
-def read(python: str, queue: str, host: str = "") -> dict:
+def _device_args(dev) -> list[str]:
+    """--model/--counters for the helper, from data/models.toml (empty = reinkpy detects)."""
+    data = dev.data if dev else {}
+    args = ["--model", data["reinkpy"]] if data.get("reinkpy") else []
+    if data.get("waste_counters"):
+        c = dict(zip("ab", data["waste_counters"]))
+        if data.get("waste_other"):
+            c["other"] = data["waste_other"]
+        args += ["--counters", json.dumps(c)]
+    return args
+
+
+def read(python: str, queue: str, host: str = "", dev=None) -> dict:
     with usb_guard(queue, host):
-        return _call(python, "read")
+        return _call(python, "read", *_device_args(dev))
 
 
-def backup(python: str, queue: str, host: str = "") -> dict:
+def backup(python: str, queue: str, host: str = "", dev=None) -> dict:
     with usb_guard(queue, host):
-        return _call(python, "backup", str(BACKUP_DIR))
+        return _call(python, "backup", str(BACKUP_DIR), *_device_args(dev))
 
 
-def reset(python: str, queue: str, host: str = "") -> dict:
+def reset(python: str, queue: str, host: str = "", dev=None) -> dict:
     with usb_guard(queue, host):
-        return _call(python, "reset", str(BACKUP_DIR))
+        return _call(python, "reset", str(BACKUP_DIR), *_device_args(dev))
 
 
 def backups() -> list[Path]:

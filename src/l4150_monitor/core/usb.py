@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import cupsq
-from .config import CACHE_DIR, ESCPUTIL_MODEL, RAW_DEVICE
+from .config import CACHE_DIR
 from .netstatus import read_status
 from .proc import have, run
 
@@ -105,7 +105,7 @@ def paper_guide_clean(queue: str, sheets: int = 1) -> str:
     The ESC/P-R driver may skip a completely blank page, so each sheet carries a
     single 0.5 pt light gray dot in a corner.
     """
-    ps = Path(tempfile.mkstemp(prefix="l4150-feed-", suffix=".ps")[1])
+    ps = Path(tempfile.mkstemp(prefix="feed-", suffix=".ps")[1])
     pages = "".join(f"%%Page: {i} {i}\n0.9 setgray 20 20 0.5 0.5 rectfill showpage\n"
                     for i in range(1, sheets + 1))
     ps.write_text(f"%!PS-Adobe-3.0\n%%BoundingBox: 0 0 595 842\n%%Pages: {sheets}\n{pages}%%EOF\n")
@@ -117,12 +117,13 @@ def paper_guide_clean(queue: str, sheets: int = 1) -> str:
         ps.unlink(missing_ok=True)
 
 
-def usb_status(queue: str, host: str = "") -> dict:
-    """Status read back over USB (escputil -s on the raw device)."""
-    if not Path(RAW_DEVICE).exists():
-        raise RuntimeError(f"{RAW_DEVICE} não existe (o ecbd pode ter assumido a interface)")
+def usb_status(queue: str, host: str = "", node: str = "", gp_model: str = "") -> dict:
+    """Status read back over USB (escputil -s on the printer's raw USB device node)."""
+    if not node or not Path(node).exists():
+        raise RuntimeError("dispositivo USB da impressora não encontrado (o ecbd pode ter assumido a interface)")
+    cmd = ["escputil", "-q", "-r", node] + (["-m", gp_model] if gp_model else []) + ["-s"]
     with usb_guard(queue, host):
-        r = run(["escputil", "-q", "-r", RAW_DEVICE, "-m", ESCPUTIL_MODEL, "-s"], timeout=40)
+        r = run(cmd, timeout=40)
     if not r.ok and not r.out:
         raise RuntimeError(r.err.strip() or "escputil -s falhou")
     st = {"status": "", "errors": [], "warnings": [], "raw": r.out}

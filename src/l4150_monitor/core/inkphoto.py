@@ -2,7 +2,7 @@
 
 The user marks each tank window on the photo, from the lower line (0%) to the
 upper line (100%), and says which tank it is (the order on the printer is BK, Y,
-M, C). Colour is NOT used to tell the tanks apart: on a real L4150 the yellow,
+M, C). Colour is NOT used to tell the tanks apart: on a real ink tank printer (tested on one) the yellow,
 magenta and cyan inks look dark grey through the window, and the empty part is
 the one with a tint.
 

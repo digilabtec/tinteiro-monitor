@@ -1,4 +1,4 @@
-"""Entry point: l4150-monitor [--tray] [--selftest] [--version]."""
+"""Entry point: <APP_ID> [--tray] [--selftest] [--version]."""
 import argparse
 import os
 import sys
@@ -7,7 +7,7 @@ from . import APP_ID, APP_NAME, __version__
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog=APP_ID, description=f"{APP_NAME}: manutenção da Epson L4150")
+    ap = argparse.ArgumentParser(prog=APP_ID, description=f"{APP_NAME}: manutenção de impressoras jato de tinta")
     ap.add_argument("--tray", action="store_true", help="iniciar minimizado na bandeja")
     ap.add_argument("--selftest", action="store_true", help="monta a janela sem acessar a impressora e sai")
     ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")

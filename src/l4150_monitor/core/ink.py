@@ -3,11 +3,11 @@
 The user enters the level of each tank (looking at the tank). From then on the
 estimate goes down with the pages printed and the head cleanings:
 
-- Epson's ISO 24711/24712 yields for the L4150: one black bottle = 7,500 pages,
-  one set of colour bottles = 6,000 pages (L4150/L4160 brochure). A full tank is
-  taken as one bottle.
+- Yields per model (ISO/IEC 24711/24712, from the vendor's brochure) come from
+  data/models.toml or from the settings: pages per black bottle and per set of
+  colour bottles. A full tank is taken as one bottle.
 - B&W pages use black; colour pages use cyan, magenta, yellow and also black.
-- A head cleaning uses `clean_pct` of every tank. Epson does not publish this, so
+- A head cleaning uses `clean_pct` of every tank. The vendors do not publish this, so
   it starts as a setting.
 - When the user corrects a level, the ink really used is compared with the
   estimate and the tank's correction factor moves halfway to that ratio

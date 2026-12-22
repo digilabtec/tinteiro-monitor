@@ -1,0 +1,35 @@
+# Per-model data that a printer does not report about itself.
+#
+# Everything else (name, manufacturer, command sets, supplies, status) is read from the
+# printer. A model that is not listed here still works: the values below are then
+# "unknown" and the program says so, or asks the user.
+#
+# One [[model]] block per hardware. `mdl` lists the model strings exactly as the printers
+# report them in the IEEE 1284 Device ID (MDL field). Every other key is optional:
+#
+#   gutenprint   Gutenprint model for `escputil -m`, used by the head alignment
+#   reinkpy      model name for the optional waste counter add-on (reinkpy)
+#   yield_black  pages per bottle/cartridge of black (ISO/IEC 24711/24712), with its source
+#   yield_color  pages per set of colour bottles/cartridges, with its source
+#   waste_counters  EEPROM addresses [lo, hi] of the two waste counters (2-byte little-endian)
+#   waste_other     other EEPROM addresses shown with the counters
+#   waste_ref    waste counter values to draw as 100% (the vendor does not publish the limit)
+#   tested       what was checked on real hardware, and when
+#
+# Add a model only with a source for each value. Corrections are welcome.
+
+[[model]]
+mdl = ["L4150 Series"]
+# Same hardware as the ET-2700: one vendor manual covers both, and Gutenprint knows the ET-2700.
+gutenprint = "escp2-et2700"
+reinkpy = "L4150"
+# Vendor brochure for the L4150/L4160 (ISO/IEC 24711/24712)
+yield_black = 7500
+yield_color = 6000
+# 2026-12-15: these pairs held the values at which the printer stopped (waste_ref);
+# 2026-12-21: 48 and 52 rose together by 10 during one print job (EEPROM dumps before/after)
+waste_counters = [[48, 49], [52, 53]]
+waste_other = [28, 47, 50, 51, 54, 55]
+# Counter values at which one printer stopped with "waste ink pads full" (2026-12-15)
+waste_ref = [10921, 13328]
+tested = "2026-12-15/16: nozzle check, head cleaning, waste counter read and reset; 2026-12-22: identity over USB, SNMP and mDNS"

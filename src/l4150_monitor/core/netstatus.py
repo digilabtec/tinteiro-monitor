@@ -2,7 +2,6 @@
 from dataclasses import dataclass, field
 
 from .config import WIFI_DIRECT_PREFIX
-from .proc import have, run
 from .snmp import Snmp, SnmpError
 
 OID_DESCR = "1.3.6.1.2.1.25.3.2.1.3.1"
@@ -23,20 +22,9 @@ ERROR_BITS = ["Pouco papel", "Sem papel", "Pouca tinta", "Sem tinta", "Tampa abe
 
 
 def discover() -> list[str]:
-    """IPv4 addresses announced by a L4150 / ET-2700 on the LAN (not Wi-Fi Direct)."""
-    if not have("avahi-browse"):
-        return []
-    ips = []
-    for service in ("_pdl-datastream._tcp", "_printer._tcp"):
-        out = run(["avahi-browse", "-rpt", service], timeout=12).out
-        for line in out.splitlines():
-            f = line.split(";")
-            if (len(f) > 7 and f[0] == "=" and f[2] == "IPv4" and ("L4150" in line or "ET-2700" in line)
-                    and not f[7].startswith(WIFI_DIRECT_PREFIX) and f[7] not in ips):
-                ips.append(f[7])
-        if ips:
-            break
-    return ips
+    """IPv4 addresses of the printers announced on the LAN with their model (not Wi-Fi Direct)."""
+    from .device import mdns_devices
+    return [d.host for d in mdns_devices(exclude_prefix=WIFI_DIRECT_PREFIX)]
 
 
 @dataclass

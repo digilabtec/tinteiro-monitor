@@ -5,17 +5,17 @@ from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QIcon
 from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QSystemTrayIcon, QTabWidget
 
-from .. import APP_NAME, __version__
+from .. import APP_ID, APP_NAME, PROJECT_URL, __version__
 from ..core import history, netstatus
 from .base import AppContext, info_box, run_async
 from .tabs import (CountersTab, HistoryTab, InfoTab, MaintenanceTab, NetworkTab, QualityTab, QueueTab,
                    SettingsTab, StatusTab, WasteTab)
 
-ICON = Path(__file__).resolve().parent.parent / "data" / "l4150-monitor.svg"
+ICON = Path(__file__).resolve().parent.parent / "data" / f"{APP_ID}.svg"
 
 
 def app_icon() -> QIcon:
-    icon = QIcon.fromTheme("l4150-monitor")
+    icon = QIcon.fromTheme(APP_ID)
     if icon.isNull():
         icon = QIcon(str(ICON))
         icon.addFile(str(ICON.with_suffix(".png")))  # when the Qt SVG plugin is missing
@@ -28,7 +28,7 @@ class MainWindow(QMainWindow):
         self.ctx = ctx
         self.quitting = False
         self.last_severity = None
-        self.setWindowTitle(f"{APP_NAME} — Epson L4150")
+        self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
         self.resize(1000, 720)
 
@@ -103,7 +103,11 @@ class MainWindow(QMainWindow):
 
         def done(host):
             self.ctx.set_host(host)
-            self.conn.setText(f"Impressora: {host or 'não encontrada na rede'}")
+            dev = self.ctx.device
+            where = ", ".join(p for p in (host, "USB" if dev and dev.usb_node else "") if p) or "não encontrada"
+            self.conn.setText(f"{self.ctx.printer_name}: {where}")
+            self.setWindowTitle(f"{APP_NAME} — {self.ctx.printer_name}" if dev else APP_NAME)
+            self.status_tab.apply_device(dev)
             self.statusBar().clearMessage()
             self.refresh_all()
         run_async(self.ctx.resolve_host, on_done=done, on_error=lambda m: done(""))
@@ -130,7 +134,7 @@ class MainWindow(QMainWindow):
             history.log("error", text)
             self.history.refresh()
             if self.tray and self.ctx.settings.notify:
-                self.tray.showMessage("Impressora L4150", text,
+                self.tray.showMessage(self.ctx.printer_name, text,
                                       QSystemTrayIcon.Critical if sev == "error" else QSystemTrayIcon.Warning)
         self.last_severity = sev
         if self.tray:
@@ -161,7 +165,7 @@ class MainWindow(QMainWindow):
         QApplication.quit()
 
     def about(self):
-        info_box(self, "Sobre", f"<b>{APP_NAME}</b> {__version__}<br>Manutenção e monitoramento da Epson "
-                                "L4150 / ET-2700 no Linux.<br><br>Licença Apache 2.0. Usa escputil (gutenprint), "
+        info_box(self, "Sobre", f"<b>{APP_NAME}</b> {__version__}<br>Manutenção e monitoramento de impressoras "
+                                "jato de tinta no Linux.<br><br>Licença Apache 2.0. Usa escputil (gutenprint), "
                                 "CUPS, SANE e, para a almofada, a reinkpy (AGPL-3.0-or-later, instalada à parte).<br>"
-                                "https://github.com/digilabtec/epson-l4150-toolkit")
+                                f"{PROJECT_URL}")

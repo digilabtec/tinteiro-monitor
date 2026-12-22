@@ -2,7 +2,7 @@
 
 Ghostscript renders every page at low resolution; each pixel is split into C, M, Y, K the
 simple way (K = 1 - max(R,G,B); neutral grey and black go to K only, a pure colour only to
-its own tank). The result is the average coverage of the page (0..1) per ink. Epson's driver
+its own tank). The result is the average coverage of the page (0..1) per ink. The printer driver
 uses its own conversion, so this is an estimate, calibrated later by the levels the user enters.
 
 Only PDF and PostScript are measured. Images and other formats are not (the job then keeps
@@ -65,7 +65,7 @@ def measure(path: str, copies: int = 1) -> Job | None:
     p = Path(path)
     if p.suffix.lower() not in SUFFIXES or not shutil.which("gs"):
         return None
-    tmp = Path(tempfile.mkdtemp(prefix="l4150-cov-"))
+    tmp = Path(tempfile.mkdtemp(prefix="cov-"))
     try:
         r = run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=png16m", f"-r{DPI}",
                  "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", f"-dLastPage={MAX_PAGES}",

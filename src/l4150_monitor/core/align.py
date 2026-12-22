@@ -2,8 +2,9 @@
 
 escputil prints the patterns with ESC/P2 remote commands, asks for the best pair
 in each pass, applies the values and only writes them to the printer if the user
-saves at the end. gutenprint itself warns that this is not approved by Seiko Epson.
-Not yet tested on a L4150; the ET-2700 model (same hardware) is used.
+saves at the end. gutenprint itself warns that this is not approved by the printer's
+vendor. The Gutenprint model comes from device.gutenprint_model(); without one the
+alignment is not offered. Not yet tested on real hardware.
 """
 import os
 import pty
@@ -12,7 +13,6 @@ import select
 import signal
 import time
 
-from .config import ESCPUTIL_MODEL
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\r")
 
@@ -22,8 +22,10 @@ class AlignError(Exception):
 
 
 class AlignmentSession:
-    def __init__(self, queue: str):
-        self.queue = queue
+    def __init__(self, queue: str, model: str):
+        if not model:
+            raise AlignError("o Gutenprint não tem o modelo desta impressora; informe-o em data/models.toml")
+        self.queue, self.model = queue, model
         self.pid = None
         self.fd = None
         self.buffer = ""
@@ -61,7 +63,7 @@ class AlignmentSession:
             os.environ["LC_ALL"] = "C"
             os.environ["TERM"] = "dumb"
             os.environ["INPUTRC"] = "/dev/null"
-            os.execvp("escputil", ["escputil", "-q", "-P", self.queue, "-m", ESCPUTIL_MODEL, "-a"])
+            os.execvp("escputil", ["escputil", "-q", "-P", self.queue, "-m", self.model, "-a"])
         text = self._read_until(r"Press enter to continue > ", timeout=30)
         if "No alignment required" in text:
             raise AlignError("o gutenprint não tem alinhamento para este modelo")
