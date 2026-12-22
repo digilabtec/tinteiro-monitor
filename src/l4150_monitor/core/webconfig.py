@@ -3,19 +3,98 @@
 Read pages are plain GETs. Settings follow the same forms the browser submits:
 power saving is one POST to SET; Wi-Fi and Wi-Fi Direct go through CONFIRM, whose
 answer carries the hidden fields to POST to SET.
+
+Transport: HTTPS first. The printer's certificate is self-signed, so it is pinned on
+first use (trust on first use): its SHA-256 is stored per host and every later
+connection must present the same certificate, checked inside the TLS handshake of that
+connection. Without HTTPS (old firmware) reading falls back to HTTP, but anything that
+carries a secret (the Wi-Fi password) is refused.
 """
+import hashlib
 import html
+import http.client
 import http.cookiejar
+import json
 import re
+import ssl
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+
+from .config import DATA_DIR
 
 BASE = "/PRESENTATION/ADVANCED/"
 
 
+PINS_FILE = DATA_DIR / "certificates.json"
+_pins_lock = threading.Lock()
+
+
 class WebConfigError(Exception):
     pass
+
+
+class CertificateChanged(WebConfigError):
+    pass
+
+
+def _load_pins() -> dict:
+    try:
+        return json.loads(PINS_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def pinned(host: str) -> str:
+    """SHA-256 of the certificate pinned for `host`, "" if none."""
+    with _pins_lock:
+        return _load_pins().get(host, "")
+
+
+def forget_pin(host: str) -> None:
+    """Forget the certificate of `host` (after replacing the printer or its certificate)."""
+    with _pins_lock:
+        pins = _load_pins()
+        if pins.pop(host, None) is not None:
+            PINS_FILE.write_text(json.dumps(pins, indent=1))
+
+
+def _check_pin(host: str, der: bytes) -> None:
+    digest = hashlib.sha256(der).hexdigest()
+    with _pins_lock:
+        pins = _load_pins()
+        known = pins.get(host)
+        if known is None:
+            PINS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            pins[host] = digest
+            tmp = PINS_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(pins, indent=1))
+            tmp.replace(PINS_FILE)
+        elif known != digest:
+            raise CertificateChanged(
+                f"o certificado HTTPS da impressora em {host} mudou. Se você trocou a impressora ou o "
+                f"certificado dela, esqueça o certificado antigo em Configurações; senão, pode haver "
+                f"alguém interceptando a rede.")
+
+
+class _PinnedConnection(http.client.HTTPSConnection):
+    def connect(self):
+        super().connect()
+        _check_pin(self.host, self.sock.getpeercert(binary_form=True))
+
+
+class _PinnedHandler(urllib.request.HTTPSHandler):
+    def __init__(self):
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False          # self-signed: identity is the pinned certificate
+        ctx.verify_mode = ssl.CERT_NONE
+        super().__init__(context=ctx)
+        self._ctx = ctx
+
+    def https_open(self, req):
+        return self.do_open(_PinnedConnection, req, context=self._ctx)
 
 
 def _text_lines(page: str) -> list[str]:
@@ -48,30 +127,49 @@ def _form_fields(page: str, form_id: str) -> tuple[str, list[tuple[str, str]]]:
 
 
 class WebConfig:
-    def __init__(self, host: str, timeout: float = 15):
+    def __init__(self, host: str, timeout: float = 15, https_port: int = 443, http_port: int = 80):
         self.host, self.timeout = host, timeout
+        self.ports = {"https": https_port, "http": http_port}
+        self.scheme = ""              # decided on the first request
         self._opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            _PinnedHandler(), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
-    def _url(self, page: str, leaf: str = "TOP") -> str:
-        return f"http://{self.host}{BASE}{page}/{leaf}"
+    def _url(self, page: str, leaf: str = "TOP", scheme: str = "") -> str:
+        scheme = scheme or self.scheme or "https"
+        port = self.ports[scheme]
+        default = {"https": 443, "http": 80}[scheme]
+        netloc = self.host if port == default else f"{self.host}:{port}"
+        return f"{scheme}://{netloc}{BASE}{page}/{leaf}"
+
+    def _open(self, make_request, secret: bool) -> str:
+        schemes = [self.scheme] if self.scheme else ["https", "http"]
+        last = None
+        for scheme in schemes:
+            if scheme == "http" and secret:
+                raise WebConfigError(f"{self.host} não aceita HTTPS; a senha não será enviada sem criptografia.")
+            try:
+                with self._opener.open(make_request(scheme), timeout=self.timeout) as r:
+                    self.scheme = scheme
+                    return r.read().decode("utf-8", "replace")
+            except urllib.error.HTTPError as e:
+                raise WebConfigError(f"{self.host} respondeu {e.code} a {e.url}") from e
+            except OSError as e:
+                reason = getattr(e, "reason", e)
+                if isinstance(reason, CertificateChanged):
+                    raise reason from None
+                last = e
+        raise WebConfigError(f"Web Config de {self.host} não respondeu: {last}") from last
 
     def get(self, page: str, leaf: str = "TOP") -> str:
-        try:
-            with self._opener.open(self._url(page, leaf), timeout=self.timeout) as r:
-                return r.read().decode("utf-8", "replace")
-        except OSError as e:
-            raise WebConfigError(f"Web Config de {self.host} não respondeu: {e}") from e
+        return self._open(lambda scheme: self._url(page, leaf, scheme), secret=False)
 
-    def post(self, page: str, leaf: str, fields) -> str:
+    def post(self, page: str, leaf: str, fields, secret: bool = False) -> str:
         data = urllib.parse.urlencode(list(fields)).encode()
-        req = urllib.request.Request(self._url(page, leaf), data=data,
-                                     headers={"Referer": self._url(page)})
-        try:
-            with self._opener.open(req, timeout=self.timeout) as r:
-                return r.read().decode("utf-8", "replace")
-        except OSError as e:
-            raise WebConfigError(f"envio para {self.host} falhou: {e}") from e
+
+        def request(scheme):
+            return urllib.request.Request(self._url(page, leaf, scheme), data=data,
+                                          headers={"Referer": self._url(page, scheme=scheme)})
+        return self._open(request, secret)
 
     # ------------------------------------------------------------------ reading
     def product(self) -> dict:
@@ -142,11 +240,14 @@ class WebConfig:
             raise WebConfigError("a senha precisa ter 8 a 63 caracteres ASCII")
         key = "MSSID" if manual_ssid else ssid_key
         page = self.post("NW_WIFI", "CONFIRM", [("INPUTR_SSID", key), ("INPUTT_MSSID", manual_ssid),
-                                                ("INPUTT_PASSWORD", password), ("INPUTT_CONFPASS", password)])
+                                                ("INPUTT_PASSWORD", password), ("INPUTT_CONFPASS", password)],
+                         secret=True)
         action, fields = _form_fields(page, "confirm_form")
         ssid = dict(fields).get("INPUTT_SSID", manual_ssid)
         try:
-            self.post("NW_WIFI", action, fields)
+            self.post("NW_WIFI", action, fields, secret=True)
+        except CertificateChanged:
+            raise
         except WebConfigError:
             pass  # the printer may restart its network before answering
         return ssid

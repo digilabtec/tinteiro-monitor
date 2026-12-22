@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import cupsq, history, infopage, ink, scanqa, supplies, usb, waste
+from ..core import cupsq, history, infopage, ink, scanqa, supplies, usb, waste, webconfig
 from ..core import device as devmod
 from ..core.config import AUTOSTART_FILE, BACKUP_DIR, SCAN_DIR
 from ..core.webconfig import WebConfig
@@ -667,13 +667,25 @@ class NetworkTab(Tab):
                          ("Ativar/desativar Wi-Fi Direct...", self.toggle_direct),
                          ("Mostrar senha do Wi-Fi Direct", self.show_pw),
                          ("Criar fila de impressão Wi-Fi", self.create_queue),
-                         ("Abrir Web Config", self.open_web)):
+                         ("Abrir Web Config", self.open_web),
+                         ("Esquecer certificado HTTPS...", self.forget_certificate)):
             bt = QPushButton(text)
             bt.clicked.connect(fn)
             row.addWidget(bt)
         row.addStretch()
         lay.addLayout(row)
         self.direct_info = None
+
+    def forget_certificate(self):
+        host = self.ctx.host
+        if not host or not webconfig.pinned(host):
+            info_box(self, "Certificado HTTPS", "Nenhum certificado guardado para esta impressora.")
+            return
+        if confirm(self, "Certificado HTTPS",
+                   f"O programa aceita só o certificado que a impressora em {host} apresentou na primeira vez. "
+                   "Esqueça-o apenas se você trocou a impressora ou o certificado dela.\n\nEsquecer agora?"):
+            webconfig.forget_pin(host)
+            info_box(self, "Certificado HTTPS", "Certificado esquecido. O próximo será guardado no lugar dele.")
 
     def refresh(self):
         q = self.ctx.net_queue
@@ -730,7 +742,7 @@ class NetworkTab(Tab):
 
     def open_web(self):
         if self.need_host():
-            QDesktopServices.openUrl(QUrl(f"http://{self.ctx.host}/"))
+            QDesktopServices.openUrl(QUrl(f"https://{self.ctx.host}/"))
 
 
 # ----------------------------------------------------------------------------- settings
