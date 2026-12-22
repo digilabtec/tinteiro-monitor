@@ -41,7 +41,7 @@ Purpose, comparison with existing tools, coverage and roadmap:
 ```
 cd src && python3 -m l4150_monitor            # needs PySide6, CUPS client tools, avahi-utils
 python3 -m unittest discover -s tests -v       # unit tests, no printer needed
-LIVE_PRINTER=1 python3 -m unittest tests.test_live_printer -v   # read-only, real printer
+LIVE_PRINTER=1 python3 -m unittest discover -s tests -p test_live_printer.py -v   # read-only, real printer
 ```
 
 Optional: `escputil` (Gutenprint) for nozzle check, cleaning and alignment; `ghostscript` for

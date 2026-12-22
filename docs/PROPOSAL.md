@@ -147,4 +147,4 @@ first report.
 | ESC/P-R PPDs | `lpinfo -m \| grep -ic escpr` → 804 |
 | reinkpy models | parsed from `reinkpy/epson.toml`: 1,588 names, 1,125 with reset values |
 | Model strings in the code | before phase 1: `grep -rli 'l4150\|et-2700\|epson' monitor/src` → 19 files; after: `tests/test_device.py` (`NoModelNamesInCode`), only `__init__.py` keeps the old application name until the rename |
-| Tests | `python3 -m unittest discover -s tests` → 29 pass; `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest tests.test_live_printer` → 6 pass on the L4150 |
+| Tests | `python3 -m unittest discover -s tests` → 29 pass; `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest discover -s tests -p test_live_printer.py` → 6 pass on the L4150 |

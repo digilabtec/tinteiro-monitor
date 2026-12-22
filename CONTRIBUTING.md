@@ -28,7 +28,7 @@ that has not been tested yet (see "Printer reports" below).
    ```
    If you have a printer, also the read-only live checks (nothing is printed):
    ```
-   LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest tests.test_live_printer -v
+   LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -p test_live_printer.py -v
    ```
 4. Add or update tests for the behaviour you change. Say in the pull request what was tested
    on real hardware, on which printer, and what was not.

@@ -3,20 +3,15 @@
 Local servers with throw-away self-signed certificates; no printer needed.
 """
 import http.server
-import os
 import shutil
 import ssl
 import subprocess
-import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 
-TMP = tempfile.mkdtemp(prefix="wc-test-")
-for v in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
-    os.environ[v] = TMP
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import isolation  # noqa: F401,E402  (first: temporary data folders)
 
 from l4150_monitor.core import webconfig  # noqa: E402
 

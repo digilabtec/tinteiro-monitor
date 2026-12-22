@@ -2,20 +2,15 @@
 
 Run from monitor/: QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 """
-import os
 import random
 import shutil
-import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
-TMP = tempfile.mkdtemp(prefix="l4150-test-")
-for v in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
-    os.environ[v] = TMP
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import isolation  # noqa: E402  (first: temporary data folders)
+
+TMP = isolation.TMP
 
 from PySide6.QtCore import QRect, QRectF  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter  # noqa: E402
@@ -28,7 +23,7 @@ app = QApplication.instance() or QApplication([])
 
 class InkEstimate(unittest.TestCase):
     def setUp(self):
-        Path(TMP, "l4150-monitor", "history.sqlite3").unlink(missing_ok=True)
+        (isolation.data_dir() / "history.sqlite3").unlink(missing_ok=True)
         self.m = ink.Model()  # 7500 / 6000 pages, 1% per cleaning
 
     def lv(self, bw, color):
@@ -145,7 +140,7 @@ class InkPhoto(unittest.TestCase):
 
 class CoverageWeight(unittest.TestCase):
     def setUp(self):
-        Path(TMP, "l4150-monitor", "history.sqlite3").unlink(missing_ok=True)
+        (isolation.data_dir() / "history.sqlite3").unlink(missing_ok=True)
         self.m = ink.Model()   # reference page = 5% coverage
 
     def test_measured_job_replaces_average_weight(self):
