@@ -533,11 +533,11 @@ class WasteTab(Tab):
     def python(self):
         return waste.find_python(self.ctx.settings.reinkpy_python)
 
-    def update_env(self):
-        py = self.python()
-        self.env.setText(f"reinkpy: <b>{'encontrado' if py else 'não instalado'}</b>"
-                         + (f" ({py})" if py else " — instale para ler e zerar os contadores."))
-        self.install_btn.setVisible(not py)
+    def update_env(self, recheck: bool = False):
+        """Limits, backups and, in the background, whether the reinkpy add-on is installed
+        (checking starts a Python, which must not freeze the window)."""
+        self.env.setText("reinkpy: <i>procurando…</i>")
+        run_async(waste.find_python, self.ctx.settings.reinkpy_python, refresh=recheck, on_done=self._show_env)
         s = self.ctx.settings
         data_ref = (self.ctx.device.data.get("waste_ref") if self.ctx.device else None) or [0, 0]
         ref_a, ref_b = s.waste_ref_a or data_ref[0], s.waste_ref_b or data_ref[1]
@@ -553,12 +553,17 @@ class WasteTab(Tab):
         for p in waste.backups():
             self.backups.addItem(p.name)
 
+    def _show_env(self, py):
+        self.env.setText(f"reinkpy: <b>{'encontrado' if py else 'não instalado'}</b>"
+                         + (f" ({py})" if py else " — instale para ler e zerar os contadores."))
+        self.install_btn.setVisible(not py)
+
     def install(self):
         d = InstallReinkpyDialog(self)
         if d.exec() and d.python:
             self.ctx.settings.reinkpy_python = d.python
             self.ctx.settings.save()
-        self.update_env()
+        self.update_env(recheck=True)
 
     def _need(self):
         py = self.python()
@@ -704,8 +709,9 @@ class NetworkTab(Tab):
 
     def refresh(self):
         q = self.ctx.net_queue
-        uri = cupsq.queue_uri(q) if q else ""
-        self.queue_lbl.setText(f"Fila de impressão pela rede <b>{q or '-'}</b>: " + (uri or "não existe neste PC"))
+        run_async(lambda: cupsq.queue_uri(q) if q else "",
+                  on_done=lambda uri: self.queue_lbl.setText(
+                      f"Fila de impressão pela rede <b>{q or '-'}</b>: " + (uri or "não existe neste PC")))
         if not self.ctx.host:
             return
 
@@ -877,15 +883,22 @@ class SettingsTab(Tab):
         root.addWidget(scroll(inner))
 
     def refresh(self):
+        known = [q for q in (self.ctx.usb_queue, self.ctx.net_queue) if q]
+        if known:
+            self._show_queues(known)
+        else:
+            run_async(cupsq.queues, on_done=self._show_queues)
+        self.read_power()
+
+    def _show_queues(self, queues):
         cur = self.queue_box.currentText()
         self.queue_box.blockSignals(True)
         self.queue_box.clear()
-        self.queue_box.addItems([q for q in (self.ctx.usb_queue, self.ctx.net_queue) if q] or cupsq.queues())
+        self.queue_box.addItems(queues)
         if cur:
             self.queue_box.setCurrentText(cur)
         self.queue_box.blockSignals(False)
         self.load_options(self.queue_box.currentText())
-        self.read_power()
 
     def read_power(self):
         if not self.ctx.host:
@@ -920,9 +933,10 @@ class SettingsTab(Tab):
                   on_error=lambda m: error_box(self, "Economia de energia", m))
 
     def load_options(self, queue):
-        if not queue:
-            return
-        opts = cupsq.options(queue)
+        if queue:
+            run_async(cupsq.options, queue, on_done=self._show_options)
+
+    def _show_options(self, opts):
         for name, cb in self.opt_boxes.items():
             cb.clear()
             if name in opts:
@@ -993,10 +1007,12 @@ class QueueTab(Tab):
         lay.addLayout(row)
 
     def refresh(self):
-        rows = []
-        for q in {self.ctx.usb_queue, self.ctx.net_queue} - {""}:
-            rows += [(j["id"], j["user"], j["size"], j["when"]) for j in cupsq.jobs(q)]
-        fill_table(self.table, rows or [("(nenhum trabalho na fila)", "", "", "")])
+        queues = {self.ctx.usb_queue, self.ctx.net_queue} - {""}
+
+        def work():
+            return [(j["id"], j["user"], j["size"], j["when"]) for q in queues for j in cupsq.jobs(q)]
+        empty = [("(nenhum trabalho na fila)", "", "", "")]
+        run_async(work, on_done=lambda rows: fill_table(self.table, rows or empty))
 
     def cancel(self):
         r = self.table.currentRow()
@@ -1083,30 +1099,36 @@ class InfoTab(Tab):
         lay.addWidget(b, 0, Qt.AlignLeft)
 
     def refresh(self):
-        dev = self.ctx.device
+        """Everything here runs external commands (lpstat, lpinfo, escputil, a Python for the
+        add-on) or asks the printer, so it is gathered in the background; the tab shows at once."""
+        dev, host, reinkpy = self.ctx.device, self.ctx.host, self.ctx.settings.reinkpy_python
         uq, nq = self.ctx.usb_queue, self.ctx.net_queue
-        base = [(APP_NAME, __version__),
+        head = [(APP_NAME, __version__),
                 ("Impressora", f"{self.ctx.printer_name} (detectada por {dev.source})" if dev else "não detectada"),
-                ("Comandos de manutenção", ("sim" if dev.remote_commands else "não") if dev and dev.cmd else "?"),
+                ("Comandos de manutenção", ("sim" if dev.remote_commands else "não") if dev and dev.cmd else "?")]
+        fill_table(self.table, head + [("", "carregando…")])
+
+        def local():
+            return head + [
                 ("Fila USB", f"{uq}: {cupsq.queue_uri(uq)}" if uq else "não existe"),
                 ("Fila de rede", f"{nq}: {cupsq.queue_uri(nq)}" if nq else "não existe"),
                 ("Driver", (cupsq.find_ppd(dev.mdl) if dev and dev.mdl else "") or "não encontrado"),
                 ("Modelo no Gutenprint", devmod.gutenprint_model(dev) or "desconhecido"),
                 ("escputil", "instalado" if usb.have("escputil") else "não instalado"),
-                ("reinkpy", waste.find_python(self.ctx.settings.reinkpy_python) or "não instalado")]
-        fill_table(self.table, base)
-        if not self.ctx.host:
-            return
+                ("reinkpy", waste.find_python(reinkpy) or "não instalado")]
 
-        def work():
-            wc = WebConfig(self.ctx.host)
-            return wc.product(), wc.hardware()
+        def printer(base):
+            if not host:
+                return base
+            try:
+                wc = WebConfig(host)
+                prod, hw = wc.product(), wc.hardware()
+            except Exception as e:  # noqa: BLE001  (the local part is still worth showing)
+                return base + [("Web Config", str(e))]
+            return [(pt(k), v) for k, v in prod.items() if v] + [(pt(k), v) for k, v in hw] + base
 
-        def done(res):
-            prod, hw = res
-            fill_table(self.table, [(pt(k), v) for k, v in prod.items() if v] +
-                       [(pt(k), v) for k, v in hw] + base)
-        run_async(work, on_done=done, on_error=lambda m: self.win.statusBar().showMessage(m, 8000))
+        run_async(lambda: printer(local()), on_done=lambda rows: fill_table(self.table, rows),
+                  on_error=lambda m: self.win.statusBar().showMessage(m, 8000))
 
 
 # ----------------------------------------------------------------------------- history

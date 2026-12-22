@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
             self.conn.setText(f"{self.ctx.printer_name}: {where}")
             self.setWindowTitle(f"{APP_NAME} — {self.ctx.printer_name}" if dev else APP_NAME)
             self.status_tab.apply_device(dev)
+            self.waste.update_env()          # limits of the detected model
             caps = devmod.capabilities(dev, devmod.gutenprint_model(dev))
             for tab in self.findChildren(Tab):
                 tab.apply_capabilities(caps)

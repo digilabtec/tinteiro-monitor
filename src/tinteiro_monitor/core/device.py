@@ -215,14 +215,16 @@ def gutenprint_model(dev: Device | None) -> str:
         return ""
     if gp := dev.data.get("gutenprint"):
         return gp
-    if not have("escputil"):
-        return ""
     slug = re.sub(r"[^a-z0-9]", "", dev.model.casefold())
-    known = {line.split()[0] for line in run(["escputil", "-M"], timeout=30).out.splitlines() if line.strip()}
-    for candidate in (f"escp2-{slug}",):
-        if candidate in known:
-            return candidate
-    return ""
+    return f"escp2-{slug}" if f"escp2-{slug}" in _gutenprint_models() else ""
+
+
+@lru_cache(maxsize=1)
+def _gutenprint_models() -> frozenset[str]:
+    if not have("escputil"):
+        return frozenset()
+    return frozenset(line.split()[0] for line in run(["escputil", "-M"], timeout=30).out.splitlines()
+                     if line.strip())
 
 
 # ------------------------------------------------------------------ capabilities

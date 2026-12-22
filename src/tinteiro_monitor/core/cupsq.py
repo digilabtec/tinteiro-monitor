@@ -1,4 +1,5 @@
 """CUPS queues: jobs, cancel, user default options and printing files."""
+import functools
 import re
 
 from .proc import run
@@ -81,9 +82,16 @@ def _matches(text: str, mdl: str) -> bool:
     return bool(mdl) and norm(mdl) in norm(text)
 
 
+@functools.lru_cache(maxsize=1)
+def _drivers() -> tuple[str, ...]:
+    """`lpinfo -m`, once per session: the first call after CUPS was idle can take tens of seconds
+    (it lists every installed driver). Do not call it from the GUI thread."""
+    return tuple(run(["lpinfo", "-m"], timeout=60).out.splitlines())
+
+
 def find_ppd(mdl: str) -> str:
     """Driver for this model as listed by `lpinfo -m`: ESC/P-R first, then any other."""
-    lines = [line for line in run(["lpinfo", "-m"], timeout=60).out.splitlines() if _matches(line, mdl)]
+    lines = [line for line in _drivers() if _matches(line, mdl)]
     lines.sort(key=lambda line: "escpr" not in line.split(" ", 1)[0].lower())
     return lines[0].split(" ", 1)[0] if lines else ""
 
