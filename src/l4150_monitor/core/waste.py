@@ -46,7 +46,7 @@ def _call(python: str, *args) -> dict:
     try:
         data = json.loads(r.out.strip().splitlines()[-1])
     except (ValueError, IndexError):
-        raise RuntimeError((r.err or r.out).strip()[-600:] or "helper sem resposta")
+        raise RuntimeError((r.err or r.out).strip()[-600:] or "helper sem resposta") from None
     if "error" in data:
         raise RuntimeError(data["error"])
     return data
@@ -57,7 +57,7 @@ def _device_args(dev) -> list[str]:
     data = dev.data if dev else {}
     args = ["--model", data["reinkpy"]] if data.get("reinkpy") else []
     if data.get("waste_counters"):
-        c = dict(zip("ab", data["waste_counters"]))
+        c = dict(zip("ab", data["waste_counters"], strict=False))
         if data.get("waste_other"):
             c["other"] = data["waste_other"]
         args += ["--counters", json.dumps(c)]

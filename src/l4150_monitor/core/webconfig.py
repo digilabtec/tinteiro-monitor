@@ -21,7 +21,7 @@ class WebConfigError(Exception):
 def _text_lines(page: str) -> list[str]:
     page = re.sub(r"<script.*?</script>|<!--.*?-->", " ", page, flags=re.S)
     page = html.unescape(re.sub(r"<[^>]+>", "\n", page)).replace("\xa0", " ")
-    return [l.strip() for l in page.splitlines() if l.strip()]
+    return [ln.strip() for ln in page.splitlines() if ln.strip()]
 
 
 def _pairs(lines: list[str]) -> list[tuple[str, str]]:
@@ -38,7 +38,7 @@ def _pairs(lines: list[str]) -> list[tuple[str, str]]:
 
 
 def _form_fields(page: str, form_id: str) -> tuple[str, list[tuple[str, str]]]:
-    m = re.search(r'<form[^>]*id="%s"[^>]*>(.*?)</form>' % re.escape(form_id), page, re.S)
+    m = re.search(rf'<form[^>]*id="{re.escape(form_id)}"[^>]*>(.*?)</form>', page, re.S)
     if not m:
         raise WebConfigError(f"formulário {form_id} não encontrado")
     action = re.search(r'action="([^"]+)"', m.group(0)).group(1)
@@ -154,7 +154,8 @@ class WebConfig:
     # ------------------------------------------------------------ Wi-Fi Direct
     def wifi_direct(self) -> dict:
         page = self.get("NW_SERVICE_WIFID")
-        enabled = bool(re.search(r'id="INPUTR_WIFIDENABLE-ENABLE"[^>]*checked|checked[^>]*id="INPUTR_WIFIDENABLE-ENABLE"', page))
+        box = 'id="INPUTR_WIFIDENABLE-ENABLE"'
+        enabled = bool(re.search(rf"{box}[^>]*checked|checked[^>]*{box}", page))
         pw = re.search(r'name="INPUTT_PASSWORD"[^>]*value="([^"]*)"', page)
         values = re.findall(r'name="INPUTR_WIFIDENABLE" value="([^"]+)"[^>]*id="INPUTR_WIFIDENABLE-(\w+)"', page)
         return {"enabled": enabled, "password": html.unescape(pw.group(1)) if pw else "",

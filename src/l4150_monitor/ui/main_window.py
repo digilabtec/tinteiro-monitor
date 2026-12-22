@@ -8,8 +8,18 @@ from PySide6.QtWidgets import QLabel, QMainWindow, QMenu, QSystemTrayIcon, QTabW
 from .. import APP_ID, APP_NAME, PROJECT_URL, __version__
 from ..core import history, netstatus
 from .base import AppContext, info_box, run_async
-from .tabs import (CountersTab, HistoryTab, InfoTab, MaintenanceTab, NetworkTab, QualityTab, QueueTab,
-                   SettingsTab, StatusTab, WasteTab)
+from .tabs import (
+    CountersTab,
+    HistoryTab,
+    InfoTab,
+    MaintenanceTab,
+    NetworkTab,
+    QualityTab,
+    QueueTab,
+    SettingsTab,
+    StatusTab,
+    WasteTab,
+)
 
 ICON = Path(__file__).resolve().parent.parent / "data" / f"{APP_ID}.svg"
 

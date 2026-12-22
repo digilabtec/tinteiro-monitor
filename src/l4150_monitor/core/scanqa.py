@@ -39,7 +39,7 @@ def find_scanner(wait: int = 30) -> str | None:
     env = _env()
     for _ in range(max(1, wait // 3)):
         out = run(["scanimage", "-f", "%d%n"], timeout=30, env=env).out
-        dev = next((l for l in out.splitlines() if l.startswith("epsonscan2")), None)
+        dev = next((ln for ln in out.splitlines() if ln.startswith("epsonscan2")), None)
         if dev:
             return dev
         time.sleep(3)
@@ -103,7 +103,7 @@ def analyse(path: Path) -> dict:
         else:
             groups.append([yy])
     centers = [round(sum(gr) / len(gr)) for gr in groups]
-    diffs = [b - a_ for a_, b in zip(centers, centers[1:]) if 60 <= b - a_ <= 140]
+    diffs = [b - a_ for a_, b in zip(centers, centers[1:], strict=False) if 60 <= b - a_ <= 140]
     res["bands"] = len(centers)
     res["band_period_mm"] = round(float(np.median(diffs)) / DPI * 25.4, 1) if diffs else None
     res["band_positions_px"] = centers

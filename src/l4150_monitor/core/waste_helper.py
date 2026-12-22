@@ -19,7 +19,7 @@ from pathlib import Path
 def find(model: str):
     import reinkpy
     last = "impressora não encontrada no USB"
-    for attempt in range(3):
+    for _attempt in range(3):
         devs = list(reinkpy.Device.find())
         devs.sort(key=lambda d: 0 if "@usb:" in str(d) else 1)
         for d in devs:

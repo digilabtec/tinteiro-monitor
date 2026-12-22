@@ -105,7 +105,7 @@ class Snmp:
                 try:
                     s.sendto(msg, (self.host, 161))
                     data, _ = s.recvfrom(65535)
-                except (socket.timeout, OSError):
+                except (TimeoutError, OSError):
                     continue
                 return self._parse(data, req_id)
         raise SnmpError(f"sem resposta SNMP de {self.host}")

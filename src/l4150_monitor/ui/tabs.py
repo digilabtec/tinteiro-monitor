@@ -6,20 +6,35 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout,
-                               QDoubleSpinBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
-                               QSpinBox, QSystemTrayIcon, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
+)
 
 from .. import APP_ID, APP_NAME, __version__
-from ..core import device as devmod
 from ..core import cupsq, history, infopage, ink, scanqa, supplies, usb, waste
+from ..core import device as devmod
 from ..core.config import AUTOSTART_FILE, BACKUP_DIR, SCAN_DIR
 from ..core.webconfig import WebConfig
-from .base import (StatusLight, TankWidget, confirm, error_box, fill_table, heading, info_box,
-                   kv_table, run_async)
-from .dialogs import (AlignmentWizard, GuidedCleaningDialog, InkLevelsDialog, InstallReinkpyDialog,
-                      WifiSetupDialog)
+from .base import StatusLight, TankWidget, confirm, error_box, fill_table, heading, info_box, kv_table, run_async
+from .dialogs import AlignmentWizard, GuidedCleaningDialog, InkLevelsDialog, InstallReinkpyDialog, WifiSetupDialog
 
 TANKS = [("Preto", "#222222"), ("Ciano", "#00a3e0"), ("Magenta", "#e0007a"), ("Amarelo", "#f2d600")]
 # Tanks are drawn with the same height; the black one is wider when its bottle is bigger
@@ -301,7 +316,8 @@ class StatusTab(Tab):
             return
         title = Path(path).name
         run_async(cupsq.print_file, self.ctx.usb_queue, path, title, {},
-                  on_done=lambda job: (info_box(self, "Impressão", f"{title} enviado ({job}). A cobertura foi registrada."),
+                  on_done=lambda job: (info_box(self, "Impressão",
+                                                f"{title} enviado ({job}). A cobertura foi registrada."),
                                        self.update_tanks()),
                   on_error=lambda m: error_box(self, "Impressão", m))
 
@@ -330,7 +346,8 @@ class MaintenanceTab(Tab):
             ("Teste de bicos", "Imprime o padrão de verificação dos bicos (1 folha).", self.nozzle),
             ("Limpeza de cabeça", "Uma limpeza. Gasta tinta e envia tinta para as almofadas.", self.clean),
             ("Limpeza guiada...", "Teste → falhas? → limpeza → espera → teste, até sair perfeito.", self.guided),
-            ("Alinhamento da cabeça...", "Experimental (gutenprint). Corrige faixas e linhas desalinhadas.", self.align),
+            ("Alinhamento da cabeça...", "Experimental (gutenprint). Corrige faixas e linhas desalinhadas.",
+             self.align),
         ]
         for i, (label, tip, fn) in enumerate(items):
             b = QPushButton(label)
@@ -706,7 +723,8 @@ class NetworkTab(Tab):
         if cupsq.queue_uri(q):
             info_box(self, "Fila Wi-Fi", f"A fila {q} já existe.")
             return
-        run_async(cupsq.create_net_queue, q, dev.mdl, dev.name, dev.host, on_done=lambda uri: (info_box(self, "Fila Wi-Fi", f"Fila {q} criada:\n{uri}"),
+        run_async(cupsq.create_net_queue, q, dev.mdl, dev.name, dev.host,
+                  on_done=lambda uri: (info_box(self, "Fila Wi-Fi", f"Fila {q} criada:\n{uri}"),
                                                                    self.refresh()),
                   on_error=lambda m: error_box(self, "Fila Wi-Fi", m))
 
@@ -782,7 +800,8 @@ class SettingsTab(Tab):
         inf.addRow("Gasto de uma limpeza de cabeça:", self.clean_pct)
         inf.addRow("Avisar quando ficar abaixo de:", self.ink_warn)
         src = QLabel("Rendimento: 0 = valor do modelo em data/models.toml (ISO/IEC 24711/24712), quando houver. "
-                     "O gasto da limpeza não é publicado pelo fabricante; a estimativa se corrige quando você informa o "
+                     "O gasto da limpeza não é publicado pelo fabricante; a estimativa se corrige quando você "
+                     "informa o "
                      "nível de novo. Limpezas feitas pelo botão da impressora não são contadas.")
         src.setWordWrap(True)
         src.setStyleSheet("color: #666")
@@ -868,7 +887,8 @@ class SettingsTab(Tab):
             ok = p["sleep"] == sleep and p["auto_off"] == off
             (info_box if ok else error_box)(self, "Economia de energia",
                                             "Aplicado e conferido na impressora." if ok else
-                                            f"A impressora respondeu com outros valores: {p['sleep']} min, {p['auto_off']}")
+                                            "A impressora respondeu com outros valores: "
+                                            f"{p['sleep']} min, {p['auto_off']}")
         run_async(WebConfig(self.ctx.host).set_power_saving, sleep, off, on_done=done,
                   on_error=lambda m: error_box(self, "Economia de energia", m))
 
@@ -905,7 +925,8 @@ class SettingsTab(Tab):
         s = self.ctx.settings
         s.poll_seconds, s.notify = self.poll.value(), self.notify.isChecked()
         s.host, s.usb_queue, s.net_queue = self.host.text().strip(), self.usbq.text().strip(), self.netq.text().strip()
-        s.waste_ref_a, s.waste_ref_b, s.cleanings_warn_per_day = self.ref_a.value(), self.ref_b.value(), self.warn.value()
+        s.waste_ref_a, s.waste_ref_b = self.ref_a.value(), self.ref_b.value()
+        s.cleanings_warn_per_day = self.warn.value()
         s.ink_yield_black, s.ink_yield_color = self.y_black.value(), self.y_color.value()
         s.ink_clean_pct, s.ink_warn_pct = self.clean_pct.value(), self.ink_warn.value()
         s.save()
@@ -999,7 +1020,8 @@ class QualityTab(Tab):
             return
         self.result.setText("Escaneando a 300 dpi...")
         run_async(lambda: scanqa.analyse(scanqa.scan(self.ctx.usb_queue, self.ctx.host)),
-                  on_done=self.show_result, on_error=lambda m: self.result.setText(f"<span style='color:#c00'>{m}</span>"))
+                  on_done=self.show_result,
+                  on_error=lambda m: self.result.setText(f"<span style='color:#c00'>{m}</span>"))
 
     def pick(self):
         path, _ = QFileDialog.getOpenFileName(self, "Scan para analisar", str(SCAN_DIR), "Imagens (*.png *.jpg *.tif)")

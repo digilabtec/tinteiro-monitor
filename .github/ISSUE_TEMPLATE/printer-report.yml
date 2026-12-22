@@ -1,0 +1,51 @@
+name: Printer report
+description: Tell us how the app works with your printer (helps to support more models)
+labels: [printer-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Please remove the serial number (`SN:...`) and any MAC or IP address
+        before posting.
+  - type: input
+    id: model
+    attributes:
+      label: Model as the app shows it
+      placeholder: the name in the "Informações" tab
+    validations:
+      required: true
+  - type: textarea
+    id: device-id
+    attributes:
+      label: IEEE 1284 Device ID (without SN)
+      description: "USB: `cat /sys/class/usbmisc/lp*/device/ieee1284_id`"
+      render: text
+  - type: dropdown
+    id: ink
+    attributes:
+      label: Ink levels
+      options:
+        - Shown as reported by the printer
+        - Estimated (the printer reports them as unknown)
+        - Wrong or missing
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: Status and alerts
+        - label: Nozzle check
+        - label: Head cleaning
+        - label: Head alignment
+        - label: Waste counter reading (add-on)
+        - label: Wi-Fi setup
+  - type: textarea
+    id: live
+    attributes:
+      label: Output of the read-only live checks
+      description: "`LIVE_PRINTER=1 QT_QPA_PLATFORM=offscreen python3 -m unittest tests.test_live_printer -v`"
+      render: text
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version

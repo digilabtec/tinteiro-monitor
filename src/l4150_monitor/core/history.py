@@ -47,13 +47,14 @@ def log(kind: str, detail: str = "") -> None:
 
 def events(limit: int = 500) -> list[tuple]:
     with _lock, db() as c:
-        return c.execute("SELECT ts, kind, detail FROM events ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)).fetchall()
+        return c.execute("SELECT ts, kind, detail FROM events ORDER BY ts DESC, rowid DESC LIMIT ?",
+                         (limit,)).fetchall()
 
 
 def count_today(*kinds: str) -> int:
     day = datetime.now().date().isoformat()
     with _lock, db() as c:
-        q = "SELECT COUNT(*) FROM events WHERE ts LIKE ? AND kind IN (%s)" % ",".join("?" * len(kinds))
+        q = f"SELECT COUNT(*) FROM events WHERE ts LIKE ? AND kind IN ({','.join('?' * len(kinds))})"
         return c.execute(q, (day + "%", *kinds)).fetchone()[0]
 
 
@@ -65,7 +66,7 @@ def snapshot(total=None, color=None, bw=None, scans=None, waste_a=None, waste_b=
                         (day + "%",)).fetchone()
         vals = [total, color, bw, scans, waste_a, waste_b]
         if row:
-            vals = [v if v is not None else old for v, old in zip(vals, row)]
+            vals = [v if v is not None else old for v, old in zip(vals, row, strict=False)]
             c.execute("DELETE FROM counters WHERE ts LIKE ?", (day + "%",))
         c.execute("INSERT INTO counters VALUES (?,?,?,?,?,?,?)", (now(), *vals))
 

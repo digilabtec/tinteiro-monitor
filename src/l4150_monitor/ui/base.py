@@ -3,8 +3,7 @@ import traceback
 
 from PySide6.QtCore import QObject, QRectF, QRunnable, Qt, QThreadPool, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QHeaderView, QLabel, QMessageBox, QSizePolicy, QTableWidget,
-                               QTableWidgetItem, QWidget)
+from PySide6.QtWidgets import QHeaderView, QLabel, QMessageBox, QSizePolicy, QTableWidget, QTableWidgetItem, QWidget
 
 from ..core import device as devmod
 from ..core.config import WIFI_DIRECT_PREFIX, Settings
@@ -230,6 +229,6 @@ class TankWidget(QWidget):
 
 
 def heading(text) -> QLabel:
-    l = QLabel(f"<b>{text}</b>")
-    l.setTextFormat(Qt.RichText)
-    return l
+    label = QLabel(f"<b>{text}</b>")
+    label.setTextFormat(Qt.RichText)
+    return label
