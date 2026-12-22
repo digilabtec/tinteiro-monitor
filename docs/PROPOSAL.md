@@ -1,6 +1,6 @@
 # Proposal: Tinteiro Monitor, maintenance and monitoring for inkjet printers on Linux
 
-Status: proposal, 2026-12-22. Phase 1 of the roadmap is done (section 7). Written for the OpenPrinting maintainers and for distribution packagers, to
+Status: proposal, 2026-12-22. Phases 0 to 3 of the roadmap are done (section 7). Written for the OpenPrinting maintainers and for distribution packagers, to
 explain what the project is, why it exists, what it covers today and what still has to change before it
 can be packaged. All numbers below were measured on the date above; the commands are in the last section.
 
@@ -148,4 +148,4 @@ first report.
 | ESC/P-R PPDs | `lpinfo -m \| grep -ic escpr` → 804 |
 | reinkpy models | parsed from `reinkpy/epson.toml`: 1,588 names, 1,125 with reset values |
 | Model strings in the code | before phase 1: `grep -rli 'l4150\|et-2700\|epson' monitor/src` → 19 files; after: `tests/test_device.py` (`NoModelNamesInCode`), only `__init__.py` keeps the former name, to migrate its data folders |
-| Tests | `python3 -m unittest discover -s tests` → 29 pass; `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest discover -s tests -p test_live_printer.py` → 6 pass on the L4150 |
+| Tests | `python3 -m unittest discover -s tests` → 53 pass (7 live checks skipped without a printer); `LIVE_PRINTER=1 LIVE_WASTE=1 python3 -m unittest discover -s tests -p test_live_printer.py` → 7 pass on the L4150 |

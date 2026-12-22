@@ -32,8 +32,11 @@ Purpose, comparison with existing tools, coverage and roadmap:
 ## Status
 
 - Tested on one printer (an ink tank model without level sensor), over USB and Wi-Fi.
-- Phase 1 of the roadmap (identity read from the printer, no model names in the code) is done;
-  a unit test fails if a model name from `models.toml` appears in the code.
+- Phases 0 to 3 of the roadmap are done: the name, the identity read from the printer (a unit test
+  fails if a model name from `models.toml` appears in the code), ink levels from the printer when
+  it measures them, the web interface over HTTPS with a pinned certificate, and buttons only for
+  what the printer can do. Open questions about where this project fits are in
+  [OpenPrinting/libcupsfilters discussion #553](https://github.com/OpenPrinting/libcupsfilters/discussions/553).
 - The user interface is still in Brazilian Portuguese (`LEIAME.md` is the user guide);
   English as source language is phase 4.
 - Testers with other inkjet printers are welcome: `tests/test_live_printer.py` runs read-only
