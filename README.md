@@ -69,3 +69,4 @@ Extracted with its history from the `monitor/` folder of
 Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Parts of the code were written
 with the help of an AI coding assistant; the author reviews it and tests it on real hardware.
 Brand and model names appear only as the printers report them, to describe compatibility.
+ A Phoenix Akili project. https://www.linkedin.com/company/phoenix-akili/
